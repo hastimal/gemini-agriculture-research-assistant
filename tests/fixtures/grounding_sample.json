@@ -1,0 +1,31 @@
+{
+  "scenario": "tomato_clay_drought_grounding_sample",
+  "executed_queries": [
+    "tomato drought stress clay soil pulsed drip irrigation USDA extension",
+    "regulated deficit irrigation tomato flowering vs ripening FAO"
+  ],
+  "chunks": [
+    {
+      "title": "USDA-ARS Subsurface Drip Irrigation for Processing and Fresh Tomatoes",
+      "uri": "https://www.ars.usda.gov/research/tomato-water-management/?utm_source=google"
+    },
+    {
+      "title": "FAO Irrigation and Drainage Paper 66: Tomato Yield Response to Water",
+      "uri": "https://www.fao.org/3/i2800e/i2800e.pdf"
+    },
+    {
+      "title": "Purdue Cooperative Extension: Managing Blossom-End Rot and Soil Moisture in Tomatoes",
+      "uri": "https://www.extension.purdue.edu/extmedia/HO/HO-26-W.pdf"
+    }
+  ],
+  "supports": [
+    {
+      "text": "Subsurface drip irrigation reduces surface evaporation and improves water productivity in drought-stressed tomatoes.",
+      "chunk_indices": [0]
+    },
+    {
+      "text": "Water deficits during tomato flowering and early fruit set cause severe blossom drop and yield reduction.",
+      "chunk_indices": [1, 2]
+    }
+  ]
+}

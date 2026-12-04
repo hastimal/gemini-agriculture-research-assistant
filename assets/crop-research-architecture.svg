@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 300" role="img" aria-label="Gemini Agriculture Research Assistant Architecture">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f4f8f2"/>
+      <stop offset="100%" stop-color="#e7f1ea"/>
+    </linearGradient>
+    <style>
+      .title { font: 700 20px system-ui, -apple-system, sans-serif; fill: #1b4332; }
+      .sub { font: 400 13px system-ui, -apple-system, sans-serif; fill: #2d6a4f; }
+      .box { fill: #ffffff; stroke: #2d6a4f; stroke-width: 1.8; rx: 10; }
+      .det { fill: #edf6f9; stroke: #006d77; stroke-width: 1.8; rx: 10; }
+      .human { fill: #fff8e6; stroke: #b07d12; stroke-width: 2; rx: 10; }
+      .lbl { font: 600 13px system-ui, -apple-system, sans-serif; fill: #1b263b; text-anchor: middle; }
+      .cap { font: 400 11px system-ui, -apple-system, sans-serif; fill: #415a77; text-anchor: middle; }
+      .arr { stroke: #2d6a4f; stroke-width: 2; fill: none; marker-end: url(#m); }
+    </style>
+    <marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2d6a4f"/>
+    </marker>
+  </defs>
+  <rect width="1120" height="300" rx="14" fill="url(#bg)"/>
+  <text x="32" y="42" class="title">Gemini Agriculture Research Assistant — Evidence-Grounded Crop Research Pipeline</text>
+  <text x="32" y="64" class="sub">Agents plan &amp; retrieve via Google ADK + Google Search Grounding · Deterministic Python verifies claims · Humans own farm decisions</text>
+
+  <rect x="28" y="105" width="128" height="92" class="box"/>
+  <text x="92" y="142" class="lbl">1. Crop Question</text>
+  <text x="92" y="162" class="cap">+ Editable Context</text>
+  <text x="92" y="178" class="cap">Overrides</text>
+
+  <line x1="156" y1="151" x2="178" y2="151" class="arr"/>
+
+  <rect x="180" y="105" width="144" height="92" class="box"/>
+  <text x="252" y="142" class="lbl">2. Research Planner</text>
+  <text x="252" y="162" class="cap">Facts vs. Inferences</text>
+  <text x="252" y="178" class="cap">RQ1..RQn &amp; Gaps</text>
+
+  <line x1="324" y1="151" x2="346" y2="151" class="arr"/>
+
+  <rect x="348" y="105" width="152" height="92" class="box"/>
+  <text x="424" y="142" class="lbl">3. Grounded Search</text>
+  <text x="424" y="162" class="cap">USDA · FAO · Extension</text>
+  <text x="424" y="178" class="cap">NOAA · Peer-Reviewed</text>
+
+  <line x1="500" y1="151" x2="522" y2="151" class="arr"/>
+
+  <rect x="524" y="105" width="152" height="92" class="det"/>
+  <text x="600" y="142" class="lbl">4. Evidence Aggregator</text>
+  <text x="600" y="162" class="cap">URL Deduplication</text>
+  <text x="600" y="178" class="cap">Fact ≠ Interpretation</text>
+
+  <line x1="676" y1="151" x2="698" y2="151" class="arr"/>
+
+  <rect x="700" y="105" width="152" height="92" class="det"/>
+  <text x="776" y="138" class="lbl">5. Deterministic</text>
+  <text x="776" y="154" class="lbl">Verifier</text>
+  <text x="776" y="173" class="cap">SUPPORTED / PARTIAL</text>
+  <text x="776" y="188" class="cap">CONFLICTING / UNKNOWN</text>
+
+  <line x1="852" y1="151" x2="874" y2="151" class="arr"/>
+
+  <rect x="876" y="105" width="216" height="92" class="human"/>
+  <text x="984" y="138" class="lbl">6. Grounded Synthesis</text>
+  <text x="984" y="154" class="lbl">&amp; Human Decision</text>
+  <text x="984" y="173" class="cap">[SRCx] Citations · Missing Info</text>
+  <text x="984" y="188" class="cap">Local Extension Consultation</text>
+
+  <text x="560" y="256" class="cap">OpenTelemetry Spans Across All Stages · Secret-Redacted Structured JSON Logs · Zero-Credential Offline Demo Mode</text>
+</svg>
