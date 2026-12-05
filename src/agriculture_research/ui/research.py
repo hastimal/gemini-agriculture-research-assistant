@@ -56,11 +56,13 @@ def render_research_tab(
     selected_run: GroundedResearchResponse | None,
 ) -> GroundedResearchResponse | None:
     """Render the primary Research input form and progressive-disclosure executive synthesis."""
+    is_running = bool(st.session_state.get("research_is_running", False))
+
     with st.container(border=True):
         in_left, in_right = st.columns([7, 3])
         with in_right:
             preset_titles = [p.title for p in DEMO_PRESETS]
-            p_col, b_col = st.columns([7, 3])
+            p_col, b_col = st.columns([65, 35], vertical_alignment="bottom")
             with p_col:
                 selected_preset_idx = st.selectbox(
                     "Example Preset",
@@ -70,9 +72,18 @@ def render_research_tab(
                     key="preset_selector",
                 )
             with b_col:
-                st.write("")
-                if st.button("Load", width="stretch", key="load_preset_btn"):
+                if st.button(
+                    "Load Preset",
+                    use_container_width=True,
+                    disabled=is_running,
+                    help="Load this example question and its crop context.",
+                    key="load_preset_btn",
+                ):
                     sync_preset_to_session(int(selected_preset_idx))
+                    st.session_state["preset_loaded_notice"] = True
+
+            if st.session_state.pop("preset_loaded_notice", False):
+                st.caption("Preset loaded.")
 
             if settings.agri_research_mode == "demo" or not settings.has_live_credentials():
                 default_mode_idx = 1
@@ -85,16 +96,23 @@ def render_research_tab(
                 options=["auto", "demo", "live"],
                 index=default_mode_idx,
                 format_func=lambda m: {
-                    "auto": "Auto (Live if API key set, else Demo)",
-                    "demo": "Demo Mode (Offline Fixtures)",
-                    "live": "Live Mode (Gemini + Google Search)",
+                    "auto": "Auto (Live if key set, else Demo)",
+                    "demo": "Demo — Deterministic offline evidence",
+                    "live": "Live — Gemini + Google Search",
                 }[m],
                 key="execution_mode_select",
             )
+            if not settings.has_live_credentials():
+                st.caption("Demo mode active (no GEMINI_API_KEY required).")
+            else:
+                st.caption(
+                    f"Model: `{settings.gemini_model}` "
+                    f"(fallback `{settings.gemini_fallback_model}`)"
+                )
         with in_left:
             question = st.text_area(
                 "Crop Research Question",
-                height=86,
+                height=138,
                 placeholder=PRIMARY_DEMO_QUESTION,
                 key="question_input",
             )
@@ -134,25 +152,12 @@ def render_research_tab(
                     placeholder="e.g., limited water allocation, surface drip",
                 )
 
-        act_c1, act_c2 = st.columns([4, 8])
-        with act_c1:
-            run_clicked = st.button(
-                "🔬 Run Crop Research",
-                type="primary",
-                width="stretch",
-                key="run_research_primary_btn",
-            )
-        with act_c2:
-            if not settings.has_live_credentials():
-                st.caption(
-                    "ℹ️ Running without `GEMINI_API_KEY`: Demo Mode executes deterministic "
-                    "offline USDA/FAO/Extension fixtures."
-                )
-            else:
-                st.caption(
-                    f"✨ Live credentials detected · Primary model `{settings.gemini_model}` "
-                    f"(fallback `{settings.gemini_fallback_model}`)."
-                )
+        run_clicked = st.button(
+            "Run Crop Research",
+            type="primary",
+            use_container_width=True,
+            key="run_research_primary_btn",
+        )
 
     if run_clicked:
         if not question or len(question.strip()) < 5:
@@ -188,15 +193,19 @@ def render_research_tab(
                     max_questions=settings.agri_max_research_questions,
                     session_id=str(st.session_state.get("ui_session_id") or ""),
                 )
+                st.session_state["research_is_running"] = True
                 agent = CropResearchAgent(settings=settings)
                 result = asyncio.run(agent.research(req, on_step_update=handle_step))
+                st.session_state["research_is_running"] = False
                 progress_box.empty()
                 register_completed_run(result)
                 st.rerun()
             except ConfigurationError as cfg_err:
+                st.session_state["research_is_running"] = False
                 progress_box.empty()
                 st.session_state["research_error"] = redact_secrets(str(cfg_err))
             except Exception as exc:
+                st.session_state["research_is_running"] = False
                 progress_box.empty()
                 st.session_state["research_error"] = (
                     f"Research workflow failed safely: {redact_secrets(str(exc))}"
@@ -207,13 +216,8 @@ def render_research_tab(
 
     if selected_run is None:
         with st.container(border=True):
-            st.markdown("#### Ready to Run Evidence-Grounded Crop Research")
-            st.caption(
-                "Select an example preset or enter your own question above, then click "
-                "**🔬 Run Crop Research**. Once complete, explore decomposed search fan-out, "
-                "normalized sources, claim verification, interactive ADK chat, and OpenTelemetry "
-                "waterfall traces across the tabs above."
-            )
+            st.markdown("**Ask → Research → Inspect evidence**")
+            st.caption("The remaining tabs populate after your first completed research run.")
         return None
 
     if selected_run.warnings:
@@ -226,16 +230,16 @@ def render_research_tab(
     r1 = st.columns(5)
     r1[0].metric("Research Questions", kpis.research_questions)
     r1[1].metric("Search Queries", kpis.search_queries)
-    r1[2].metric("Sources Retrieved", kpis.sources_retrieved)
-    r1[3].metric("Sources Deduplicated", kpis.sources_deduplicated)
-    r1[4].metric("Evidence Items", kpis.evidence_items)
+    r1[2].metric("Sources", kpis.sources_deduplicated)
+    r1[3].metric("Evidence", kpis.evidence_items)
+    r1[4].metric("Duration", f"{kpis.duration_ms / 1000.0:.2f}s")
 
     r2 = st.columns(5)
-    r2[0].metric("Supported Claims", kpis.supported_claims)
+    r2[0].metric("Supported", kpis.supported_claims)
     r2[1].metric("Partially Supported", kpis.partially_supported_claims)
-    r2[2].metric("Conflicting Claims", kpis.conflicting_claims)
-    r2[3].metric("Suppressed / Unsafe", kpis.suppressed_unsafe_claims)
-    r2[4].metric("Duration", f"{kpis.duration_ms / 1000.0:.2f}s")
+    r2[2].metric("Conflicting", kpis.conflicting_claims)
+    r2[3].metric("Unknown", kpis.unknown_claims)
+    r2[4].metric("Suppressed", kpis.suppressed_unsafe_claims)
 
     # Executive Summary (Expanded by Default)
     with st.container(border=True):
@@ -249,10 +253,10 @@ def render_research_tab(
         ]
         st.caption(" · ".join(ctx_bits))
 
-    # Progressive Disclosure Sections
+    # Progressive Disclosure Sections (collapsed by default for clean scanning)
     with st.expander(
-        f"✅ Key Source-Supported Findings ({len(selected_run.key_findings)}) & Model Synthesis",
-        expanded=True,
+        f"Key Source-Supported Findings ({len(selected_run.key_findings)}) & Model Synthesis",
+        expanded=False,
     ):
         if selected_run.key_findings:
             for f in selected_run.key_findings:
@@ -271,53 +275,49 @@ def render_research_tab(
             for note in selected_run.model_synthesis:
                 st.markdown(f"- {note}")
 
-    col_left, col_right = st.columns(2)
-    with col_left:
-        with st.expander(
-            f"⚖️ Conflicting Findings & Trade-Offs ({len(selected_run.conflicting_findings)})",
-            expanded=bool(selected_run.conflicting_findings),
-        ):
-            if selected_run.conflicting_findings:
-                for cf in selected_run.conflicting_findings:
-                    st.warning(cf)
-            else:
-                st.caption("No direct contradictions detected across retrieved sources.")
+    with st.expander(
+        f"Conflicting Findings & Trade-Offs ({len(selected_run.conflicting_findings)})",
+        expanded=False,
+    ):
+        if selected_run.conflicting_findings:
+            for cf in selected_run.conflicting_findings:
+                st.warning(cf)
+        else:
+            st.caption("No direct contradictions detected across retrieved sources.")
 
-        with st.expander(
-            f"🧭 Recommended Next Questions ({len(selected_run.next_questions)})",
-            expanded=False,
-        ):
-            for nq in selected_run.next_questions:
-                st.markdown(f"- {nq}")
-            st.markdown("##### Professional Agronomic Consultation")
-            for pm in selected_run.professional_consultation_matters:
-                st.markdown(f"- {pm}")
+    with st.expander(
+        f"Missing Local Information ({len(selected_run.missing_information)})",
+        expanded=False,
+    ):
+        for item in selected_run.missing_information:
+            imp = item.importance.upper()
+            st.markdown(
+                f"- **[{imp}] {item.field_name.replace('_', ' ').title()}**: "
+                f"{item.description} *(Collect via: {item.how_to_collect})*"
+            )
 
-    with col_right:
-        with st.expander(
-            f"📍 Missing Local Information ({len(selected_run.missing_information)})",
-            expanded=True,
-        ):
-            for item in selected_run.missing_information:
-                imp = item.importance.upper()
-                st.markdown(
-                    f"- **[{imp}] {item.field_name.replace('_', ' ').title()}**: "
-                    f"{item.description} *(Collect via: {item.how_to_collect})*"
-                )
+    with st.expander(
+        f"Recommended Next Questions ({len(selected_run.next_questions)})",
+        expanded=False,
+    ):
+        for nq in selected_run.next_questions:
+            st.markdown(f"- {nq}")
+        st.markdown("##### Professional Agronomic Consultation")
+        for pm in selected_run.professional_consultation_matters:
+            st.markdown(f"- {pm}")
 
-        with st.expander(
-            f"📋 Provided vs. Inferred Context & Limitations ({len(selected_run.limitations)})",
-            expanded=False,
-        ):
-            st.markdown("**User-Provided Facts:**")
-            for pf in selected_run.context.provided_facts or ["None explicitly stated."]:
-                st.markdown(f"- {pf}")
-            st.markdown("**Domain Inferences (Unconfirmed Locally):**")
-            for inf in selected_run.context.inferred_context or ["None inferred."]:
-                st.markdown(f"- {inf}")
-            st.markdown("**Workflow & Evidence Limitations:**")
-            for lim in selected_run.limitations:
-                st.markdown(f"- {lim}")
-
-    st.caption(f"🛡️ {selected_run.responsible_use_notice}")
+    with st.expander(
+        f"Limitations & Responsible-Use Notice ({len(selected_run.limitations)})",
+        expanded=False,
+    ):
+        st.markdown("**User-Provided Facts:**")
+        for pf in selected_run.context.provided_facts or ["None explicitly stated."]:
+            st.markdown(f"- {pf}")
+        st.markdown("**Domain Inferences (Unconfirmed Locally):**")
+        for inf in selected_run.context.inferred_context or ["None inferred."]:
+            st.markdown(f"- {inf}")
+        st.markdown("**Workflow & Evidence Limitations:**")
+        for lim in selected_run.limitations:
+            st.markdown(f"- {lim}")
+        st.info(selected_run.responsible_use_notice)
     return selected_run

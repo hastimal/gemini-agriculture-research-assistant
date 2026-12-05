@@ -21,12 +21,12 @@ from agriculture_research.ui import (
 )
 
 PRIMARY_TAB_LABELS: tuple[str, ...] = (
-    "1. Research",
-    "2. Query Fan-Out",
-    "3. Evidence",
-    "4. Verification",
-    "5. Research Agent",
-    "6. Traces",
+    "Research",
+    "Query Fan-Out",
+    "Evidence",
+    "Verification",
+    "Research Agent",
+    "Traces",
 )
 
 

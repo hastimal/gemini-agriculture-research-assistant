@@ -57,10 +57,10 @@ div[data-testid="stMetricValue"] {
 
 .agri-shell {
     border: 1px solid var(--agri-border);
-    border-radius: 12px;
-    padding: 0.85rem 1.1rem;
-    margin-bottom: 0.75rem;
-    background: linear-gradient(135deg, rgba(45, 106, 79, 0.09), rgba(140, 90, 43, 0.06));
+    border-radius: 10px;
+    padding: 0.65rem 0.95rem;
+    margin-bottom: 0.6rem;
+    background: rgba(45, 106, 79, 0.06);
 }
 
 .agri-shell-top {
@@ -203,7 +203,7 @@ def render_app_shell_header(
     adk_base = settings.adk_dev_ui_url.rstrip("/")
 
     if selected_run is not None:
-        mode_text = "LIVE GROUNDING" if selected_run.mode_used == "live" else "DEMO FIXTURES"
+        mode_text = "LIVE" if selected_run.mode_used == "live" else "DEMO"
         mode_cls = "agri-badge-green" if selected_run.mode_used == "live" else "agri-badge-earth"
         model_label = selected_run.model_used
         st_val = selected_run.trace.status
@@ -215,50 +215,52 @@ def render_app_shell_header(
         )
         run_id_str = selected_run.trace.run_id
         trace_id_str = selected_run.trace.trace_id or "pending"
-        trace_short = f"{trace_id_str[:16]}…" if len(trace_id_str) > 18 else trace_id_str
+        trace_short = f"{trace_id_str[:12]}…" if len(trace_id_str) > 14 else trace_id_str
         exact_trace_href = build_grafana_exact_trace_url(grafana_base, selected_run.trace.trace_id)
+        id_badges_html = (
+            '<span class="agri-badge agri-badge-neutral" '
+            f'title="Run ID: {html.escape(run_id_str)}">'
+            f"Run: <code>{html.escape(run_id_str)}</code></span>"
+            '<span class="agri-badge agri-badge-neutral" '
+            f'title="Trace ID: {html.escape(trace_id_str)}">'
+            f"Trace: <code>{html.escape(trace_short)}</code></span>"
+        )
     else:
         has_live = settings.has_live_credentials()
-        mode_text = "READY (LIVE CAPABLE)" if has_live else "READY (DEMO DEFAULT)"
+        mode_text = "LIVE READY" if has_live else "DEMO"
         mode_cls = "agri-badge-green" if has_live else "agri-badge-earth"
-        model_label = settings.gemini_model if has_live else f"{settings.gemini_model} / demo"
+        model_label = settings.gemini_model if has_live else "deterministic-fixture"
         status_text = "IDLE"
         status_cls = "agri-badge-neutral"
-        run_id_str = "none"
-        trace_id_str = "none"
-        trace_short = "none"
         exact_trace_href = build_grafana_tempo_explore_url(grafana_base)
+        id_badges_html = ""
 
     esc = html.escape
     header_html = f"""
     <div class="agri-shell">
       <div class="agri-shell-top">
         <div>
-          <p class="agri-brand-title">🌱 Crop Research Assistant</p>
+          <p class="agri-brand-title">Crop Research Assistant</p>
           <p class="agri-brand-tagline">
-            From complex crop questions to transparent, evidence-grounded research ·
-            Human-in-the-loop decision support
+            Evidence-grounded agricultural research with Gemini, Google ADK, and OpenTelemetry
           </p>
         </div>
         <div class="agri-obs-links">
           <a href="{esc(adk_base)}" target="_blank"
-             rel="noopener noreferrer">🤖 Open ADK Dev UI</a>
+             rel="noopener noreferrer" title="Open Google ADK Dev UI">ADK Dev UI</a>
           <a href="{esc(grafana_base)}/d/agriculture-research-overview" target="_blank"
-             rel="noopener noreferrer">📊 Grafana Overview</a>
+             rel="noopener noreferrer" title="Open Grafana Overview">Grafana</a>
           <a href="{esc(exact_trace_href)}" target="_blank"
-             rel="noopener noreferrer">🔎 Open Tempo Explore</a>
+             rel="noopener noreferrer" title="Open Tempo Explore">Tempo</a>
           <a href="{esc(prom_base)}" target="_blank"
-             rel="noopener noreferrer">📈 Prometheus</a>
+             rel="noopener noreferrer" title="Open Prometheus">Prometheus</a>
         </div>
       </div>
       <div class="agri-badge-row">
         <span class="agri-badge {mode_cls}">Mode: {esc(mode_text)}</span>
-        <span class="agri-badge agri-badge-neutral">Gemini: {esc(model_label)}</span>
+        <span class="agri-badge agri-badge-neutral">Model: {esc(model_label)}</span>
         <span class="agri-badge {status_cls}">Status: {esc(status_text)}</span>
-        <span class="agri-badge agri-badge-neutral">Run ID: <code>{esc(run_id_str)}</code></span>
-        <span class="agri-badge agri-badge-neutral" title="{esc(trace_id_str)}">
-          Trace ID: <code>{esc(trace_short)}</code>
-        </span>
+        {id_badges_html}
       </div>
     </div>
     """
@@ -312,10 +314,5 @@ def render_app_shell_header(
 def render_empty_tab_state(tab_title: str, guidance: str) -> None:
     """Render a concise empty state on secondary tabs before the first run completes."""
     with st.container(border=True):
-        st.markdown(f"#### No Completed Research Run Selected — {tab_title}")
+        st.markdown(f"**{tab_title}** — Ask → Research → Inspect evidence")
         st.caption(guidance)
-        st.info(
-            "Open the **1. Research** tab above and click **Run Crop Research** "
-            "(works immediately in Demo Mode without an API key, or in Live Mode with "
-            "`GEMINI_API_KEY`)."
-        )

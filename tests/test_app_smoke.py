@@ -61,8 +61,23 @@ def test_streamlit_six_tabs_empty_states_run_chat_and_multi_run_selection(
     assert len(at.tabs) == 6
 
     # Empty states should render cleanly before the first run
-    empty_infos = "\n".join(i.value for i in at.info)
-    assert "1. Research" in empty_infos
+    empty_md = "\n".join(m.value for m in at.markdown)
+    assert "Ask → Research → Inspect evidence" in empty_md
+
+    # Test Load Preset: loads question/context, preserves mode, no auto-run, shows confirmation
+    at.selectbox(key="execution_mode_select").select("demo").run()
+    at.selectbox(key="preset_selector").select(1).run()
+    load_btn = at.button(key="load_preset_btn")
+    assert load_btn.label == "Load Preset"
+    load_btn.click().run()
+    assert not at.exception
+    assert at.session_state["execution_mode_select"] == "demo"
+    assert at.session_state["runs_history"] == []
+    assert any("Preset loaded." in c.value for c in at.caption)
+
+    # Restore preset 0 and run research
+    at.selectbox(key="preset_selector").select(0).run()
+    at.button(key="load_preset_btn").click().run()
 
     # Run #1 (Default preset: drought-stressed tomatoes in clay soil)
     run_btn = at.button(key="run_research_primary_btn")
@@ -71,9 +86,9 @@ def test_streamlit_six_tabs_empty_states_run_chat_and_multi_run_selection(
 
     # Verify separate KPI metrics rendered (no combined 'Supported / Partial')
     metric_labels = [m.label for m in at.metric]
-    assert "Supported Claims" in metric_labels
+    assert "Supported" in metric_labels
     assert "Partially Supported" in metric_labels
-    assert "Suppressed / Unsafe" in metric_labels
+    assert "Suppressed" in metric_labels
     assert "Supported / Partial" not in metric_labels
 
     # Switch Query Fan-Out radio to Table view and verify dataframe renders

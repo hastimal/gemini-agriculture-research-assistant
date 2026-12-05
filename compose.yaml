@@ -102,7 +102,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: gemini-agriculture-research-assistant:v0.3.2
+    image: gemini-agriculture-research-assistant:v0.3.3
     environment:
       AGRI_RESEARCH_MODE: "${AGRI_RESEARCH_MODE:-demo}"
       GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
@@ -112,7 +112,7 @@ services:
       AGRI_SHARED_RUNS_DIR: "/data/runs"
       LOG_LEVEL: "${LOG_LEVEL:-INFO}"
       OTEL_SERVICE_NAME: "${OTEL_SERVICE_NAME:-gemini-agriculture-research-assistant}"
-      OTEL_SERVICE_VERSION: "0.3.2"
+      OTEL_SERVICE_VERSION: "0.3.3"
       OTEL_DEPLOYMENT_ENVIRONMENT: "local-compose"
       OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"
       GRAFANA_URL: "http://localhost:3000"
@@ -138,7 +138,7 @@ services:
       - agri_observability
 
   adk-dev-ui:
-    image: gemini-agriculture-research-assistant:v0.3.2
+    image: gemini-agriculture-research-assistant:v0.3.3
     entrypoint: ["adk"]
     command:
       - "web"
@@ -160,7 +160,7 @@ services:
       AGRI_SHARED_RUNS_DIR: "/data/runs"
       LOG_LEVEL: "${LOG_LEVEL:-INFO}"
       OTEL_SERVICE_NAME: "${OTEL_SERVICE_NAME:-gemini-agriculture-research-assistant}"
-      OTEL_SERVICE_VERSION: "0.3.2"
+      OTEL_SERVICE_VERSION: "0.3.3"
       OTEL_DEPLOYMENT_ENVIRONMENT: "local-compose"
       OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"
       OTEL_EXPORTER_OTLP_PROTOCOL: "http/protobuf"
