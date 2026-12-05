@@ -120,9 +120,9 @@ class Settings(BaseSettings):
 
     gemini_api_key: SecretStr | None = Field(default=None, alias="GEMINI_API_KEY")
     google_api_key: SecretStr | None = Field(default=None, alias="GOOGLE_API_KEY")
-    gemini_model: str = Field(default="gemini-2.5-flash", alias="GEMINI_MODEL")
+    gemini_model: str = Field(default="gemini-3.8-flash", alias="GEMINI_MODEL")
     gemini_fallback_model: str = Field(
-        default="gemini-2.5-flash-lite",
+        default="gemini-3.5-flash-lite",
         alias="GEMINI_FALLBACK_MODEL",
     )
     agri_research_mode: ResearchMode = Field(default="auto", alias="AGRI_RESEARCH_MODE")
@@ -142,7 +142,7 @@ class Settings(BaseSettings):
         alias="OTEL_SERVICE_NAME",
     )
     otel_service_version: str = Field(
-        default="0.2.0",
+        default="0.2.1",
         alias="OTEL_SERVICE_VERSION",
     )
     otel_deployment_environment: str = Field(

@@ -25,17 +25,22 @@ from agriculture_research.planner import (
 )
 
 
-class _FakeAsyncModels:
+class _FakeAsyncInteractions:
     def __init__(self, payload: dict[str, Any]) -> None:
         self._payload = payload
 
-    async def generate_content(self, **kwargs: Any) -> Any:
-        return SimpleNamespace(text=json.dumps(self._payload), parsed=None)
+    async def create(self, **kwargs: Any) -> Any:
+        return SimpleNamespace(
+            id="int_plan_1",
+            model=kwargs.get("model", "gemini-3.8-flash"),
+            output_text=json.dumps(self._payload),
+            steps=[],
+        )
 
 
 class _FakeGenAIClient:
     def __init__(self, payload: dict[str, Any]) -> None:
-        self.aio = SimpleNamespace(models=_FakeAsyncModels(payload))
+        self.aio = SimpleNamespace(interactions=_FakeAsyncInteractions(payload))
 
 
 def test_extract_context_separates_provided_facts_from_inferences() -> None:

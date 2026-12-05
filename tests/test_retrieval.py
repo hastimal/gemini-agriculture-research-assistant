@@ -126,17 +126,18 @@ def test_extract_grounding_metadata_from_fixture() -> None:
 async def test_gemini_retrieval_backend_handles_missing_grounding_without_fabricating_sources() -> (
     None
 ):
-    class _UngroundedModels:
-        async def generate_content(self, **kwargs: Any) -> Any:
-            cand = SimpleNamespace(grounding_metadata=None)
+    class _UngroundedInteractions:
+        async def create(self, **kwargs: Any) -> Any:
             return SimpleNamespace(
-                text="Model prose with zero grounding metadata.",
-                candidates=[cand],
+                id="int_ungrounded",
+                model=kwargs.get("model", "gemini-3.8-flash"),
+                output_text="Model prose with zero grounding citations.",
+                steps=[],
             )
 
-    fake_client = SimpleNamespace(aio=SimpleNamespace(models=_UngroundedModels()))
+    fake_client = SimpleNamespace(aio=SimpleNamespace(interactions=_UngroundedInteractions()))
     backend = GeminiSearchRetrievalBackend(
-        client=fake_client,  # type: ignore[arg-type]
+        client=fake_client,
         settings=Settings(GEMINI_API_KEY="AIza" + "FakeUnitTestingKey987654"),
     )
     sq = SearchQuery(query_id="SQ1", question_id="RQ1", query="tomato drought")
@@ -151,45 +152,54 @@ async def test_gemini_retrieval_backend_handles_missing_grounding_without_fabric
 async def test_gemini_retrieval_backend_falls_back_to_secondary_model_on_error() -> None:
     calls: list[str] = []
 
-    class _FallbackModels:
-        async def generate_content(self, **kwargs: Any) -> Any:
+    class _FallbackInteractions:
+        async def create(self, **kwargs: Any) -> Any:
             calls.append(kwargs["model"])
             if len(calls) == 1:
-                raise RuntimeError("Primary model 503 unavailable")
-            gm = SimpleNamespace(
-                web_search_queries=["tomato drip usda"],
-                grounding_chunks=[
-                    SimpleNamespace(
-                        web=SimpleNamespace(
-                            title="USDA-ARS Drip Study",
-                            uri="https://ars.usda.gov/drip-tomato",
-                        )
-                    )
-                ],
-                grounding_supports=[
-                    SimpleNamespace(
-                        segment=SimpleNamespace(
-                            text="Subsurface drip conserves irrigation water in tomatoes."
-                        ),
-                        grounding_chunk_indices=[0],
-                    )
-                ],
-            )
+                raise RuntimeError("Model gemini-3.8-flash is not found (404)")
+            text_out = "Subsurface drip conserves irrigation water in tomatoes."
             return SimpleNamespace(
-                text="Subsurface drip conserves irrigation water in tomatoes.",
-                candidates=[SimpleNamespace(grounding_metadata=gm)],
+                id="int_fb_1",
+                model=kwargs["model"],
+                output_text=text_out,
+                steps=[
+                    SimpleNamespace(
+                        type="google_search_call",
+                        arguments=SimpleNamespace(queries=["tomato drip usda"]),
+                    ),
+                    SimpleNamespace(
+                        type="model_output",
+                        content=[
+                            SimpleNamespace(
+                                type="text",
+                                text=text_out,
+                                annotations=[
+                                    SimpleNamespace(
+                                        type="url_citation",
+                                        title="USDA-ARS Drip Study",
+                                        url="https://ars.usda.gov/drip-tomato",
+                                        start_index=0,
+                                        end_index=len(text_out.encode("utf-8")),
+                                    )
+                                ],
+                            )
+                        ],
+                    ),
+                ],
             )
 
-    fake_client = SimpleNamespace(aio=SimpleNamespace(models=_FallbackModels()))
+    fake_client = SimpleNamespace(aio=SimpleNamespace(interactions=_FallbackInteractions()))
     settings = Settings(
         GEMINI_API_KEY="AIza" + "FakeUnitTestingKey987654",
-        GEMINI_MODEL="gemini-2.5-flash",
-        GEMINI_FALLBACK_MODEL="gemini-2.5-flash-lite",
+        GEMINI_MODEL="gemini-3.8-flash",
+        GEMINI_FALLBACK_MODEL="gemini-3.5-flash-lite",
     )
-    backend = GeminiSearchRetrievalBackend(client=fake_client, settings=settings)  # type: ignore[arg-type]
+    backend = GeminiSearchRetrievalBackend(client=fake_client, settings=settings)
     sq = SearchQuery(query_id="SQ1", question_id="RQ1", query="tomato drip")
     outcome = await backend.retrieve_for_query(sq, AgriculturalContext(crop="tomato"))
-    assert calls == ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
+    assert calls == ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
     assert outcome.error is None
     assert len(outcome.sources) == 1
+    assert outcome.sources[0].canonical_url == "https://ars.usda.gov/drip-tomato"
     assert len(outcome.findings) == 1
+    assert outcome.executed_web_queries == ["tomato drip usda"]

@@ -2,7 +2,7 @@
 
 ## 1. Overview & Architecture
 
-Version `0.2.0` extends the Crop Research Assistant's built-in OpenTelemetry instrumentation and in-app trace viewer with a complete, containerized local observability pipeline:
+Version `0.2.x` extends the Crop Research Assistant's built-in OpenTelemetry instrumentation and in-app trace viewer with a complete, containerized local observability pipeline (paired with the `v0.2.1` Interactions API migration):
 
 ```mermaid
 flowchart LR

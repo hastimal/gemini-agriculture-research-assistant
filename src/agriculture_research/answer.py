@@ -5,12 +5,11 @@ from __future__ import annotations
 import re
 from typing import Any, Literal, Protocol
 
-from google import genai
-from google.genai import types
 from pydantic import BaseModel, Field
 
 from agriculture_research.config import Settings, get_settings
 from agriculture_research.evidence import classify_claim_category
+from agriculture_research.gemini_client import InteractionsService
 from agriculture_research.models import (
     SOURCE_TYPE_LABELS,
     AgriculturalContext,
@@ -27,7 +26,6 @@ from agriculture_research.models import (
     VerificationStatus,
     WorkflowTrace,
 )
-from agriculture_research.telemetry import workflow_span
 
 RESPONSIBLE_USE_NOTICE = (
     "Responsible-Use Notice: This system is an educational and decision-support agricultural "
@@ -83,24 +81,19 @@ def format_inline_citations(source_ids: list[str]) -> str:
 
 
 class GeminiAnswerSynthesisBackend:
-    """Gemini narrative composer validated against verified source IDs and prescription filters."""
+    """Gemini narrative composer via Interactions API, validated against sources and safety."""
 
     def __init__(
         self,
-        client: genai.Client | None = None,
+        client: Any | None = None,
         settings: Settings | None = None,
+        interactions_service: InteractionsService | None = None,
     ) -> None:
         self._settings = settings or get_settings()
-        self._client = client
-
-    def _get_client(self) -> genai.Client:
-        if self._client is not None:
-            return self._client
-        api_key = self._settings.resolved_api_key()
-        if not api_key:
-            raise ValueError("GEMINI_API_KEY is required for GeminiAnswerSynthesisBackend.")
-        self._client = genai.Client(api_key=api_key)
-        return self._client
+        self._interactions = interactions_service or InteractionsService(
+            client=client,
+            settings=self._settings,
+        )
 
     async def synthesize_narrative(
         self,
@@ -114,7 +107,6 @@ class GeminiAnswerSynthesisBackend:
         if not findings and not conflicts:
             return None
 
-        client = self._get_client()
         valid_ids = {s.source_id for s in sources}
 
         findings_block = "\n".join(f"- ({f.status.value}) {f.finding_text}" for f in findings)
@@ -131,34 +123,20 @@ class GeminiAnswerSynthesisBackend:
             f"Missing Local Information:\n{missing_block}"
         )
 
-        config = types.GenerateContentConfig(
+        result = await self._interactions.create_interaction(
+            input_text=prompt,
+            operation="synthesize",
             system_instruction=ANSWER_SYSTEM_INSTRUCTION,
-            response_mime_type="application/json",
             response_schema=_GeminiNarrativeSchema,
+            use_google_search=False,
             temperature=0.1,
         )
 
-        with workflow_span(
-            "agriculture_research.gemini.generate",
-            attributes={
-                "workflow.stage": "gemini_call",
-                "gen_ai.operation": "synthesize",
-                "gen_ai.request.model": self._settings.gemini_model,
-                "research.mode": "live",
-            },
-        ):
-            response = await client.aio.models.generate_content(
-                model=self._settings.gemini_model,
-                contents=prompt,
-                config=config,
-            )
-        parsed: _GeminiNarrativeSchema | None = None
-        if hasattr(response, "parsed") and isinstance(response.parsed, _GeminiNarrativeSchema):
-            parsed = response.parsed
-        elif getattr(response, "text", None):
-            parsed = _GeminiNarrativeSchema.model_validate_json(str(response.text))
+        if not result.output_text:
+            return None
+        parsed = _GeminiNarrativeSchema.model_validate_json(result.output_text)
 
-        if parsed is None or not parsed.summary.strip():
+        if not parsed.summary.strip():
             return None
 
         combined_check = " ".join([parsed.summary, *parsed.model_synthesis])

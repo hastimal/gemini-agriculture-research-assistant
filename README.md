@@ -5,7 +5,7 @@
 [![CI](https://github.com/hastimal/gemini-agriculture-research-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/hastimal/gemini-agriculture-research-assistant/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB.svg)](pyproject.toml)
-[![Release: v0.2.0](https://img.shields.io/badge/release-v0.2.0-2d6a4f.svg)](https://github.com/hastimal/gemini-agriculture-research-assistant/releases)
+[![Release: v0.2.1](https://img.shields.io/badge/release-v0.2.1-2d6a4f.svg)](https://github.com/hastimal/gemini-agriculture-research-assistant/releases)
 
 An open-source, evidence-grounded crop research assistant built with **Gemini**, **Google ADK**, **Google Search Grounding**, **OpenTelemetry**, **Prometheus**, **Grafana**, **Tempo**, and **Streamlit**. Designed for developers, agricultural researchers, Cooperative Extension professionals, educators, and students learning how to build responsible, observable AI research workflows.
 
@@ -109,7 +109,7 @@ flowchart LR
 ```
 
 1. **Research Planner ([planner.py](src/agriculture_research/planner.py)):** Extracts crop, variety, location, climate, soil type, growth stage, observed condition, management objective, timeframe, and constraints; separates `provided_facts` from `inferred_context`; generates deduplicated `ResearchQuestion` and `SearchQuery` items; identifies critical missing site measurements.
-2. **Evidence Researcher ([retrieval.py](src/agriculture_research/retrieval.py)):** Executes Google Search grounding via `google-genai` (`GEMINI_MODEL` with fallback to `GEMINI_FALLBACK_MODEL`), extracts `web_search_queries`, `grounding_chunks`, and `grounding_supports`, never fabricates URLs or metadata, and handles partial query failures gracefully.
+2. **Evidence Researcher ([retrieval.py](src/agriculture_research/retrieval.py), [gemini_client.py](src/agriculture_research/gemini_client.py)):** Executes Google Search grounding via the official `google-genai` **Interactions API** (`client.aio.interactions.create(..., tools=[{"type": "google_search"}])`) using `GEMINI_MODEL` (`gemini-3.8-flash`) with startup validation and safe fallback to `GEMINI_FALLBACK_MODEL` (`gemini-3.5-flash-lite`), extracts `output_text`, executed search queries, and `url_citation` annotations, never fabricates URLs or metadata, and handles partial query failures gracefully.
 3. **Evidence Aggregator ([evidence.py](src/agriculture_research/evidence.py)):** Canonicalizes URLs, merges repeated URLs and print/PDF mirrors (`duplicate_count`), links `EvidenceItem`s to research questions and queries, and keeps `extracted_fact` separate from `model_interpretation`.
 4. **Evidence Verifier ([verifier.py](src/agriculture_research/verifier.py)):** Deterministically evaluates claim-to-source alignment, authority tier, publication recency, geographic and crop/stage applicability, conflicting evidence, and prescription safety rules.
 5. **Answer Composer ([answer.py](src/agriculture_research/answer.py)):** Builds citation-backed findings (`[SRC1]`), conflicting-evidence summaries, labeled model synthesis, missing-information checklists, next field questions, professional-consultation guidance, and responsible-use notices.
@@ -163,8 +163,8 @@ uv run --no-sync python scripts/demo_research.py --mode live
 | Variable | Default | Description |
 | :--- | :--- | :--- |
 | `GEMINI_API_KEY` | *(unset)* | Google Gemini API key. Required for `live` mode; unused in `demo` mode. |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Primary Gemini model for planning, Google Search grounding, and synthesis. |
-| `GEMINI_FALLBACK_MODEL` | `gemini-2.5-flash-lite` | Fallback Gemini model on transient primary-model errors. |
+| `GEMINI_MODEL` | `gemini-3.8-flash` | Primary Gemini model for Interactions API planning, Google Search grounding, and synthesis. |
+| `GEMINI_FALLBACK_MODEL` | `gemini-3.5-flash-lite` | Fallback Gemini model used only for model-availability or transient errors. |
 | `AGRI_RESEARCH_MODE` | `auto` | `auto` (`live` if key present, else `demo`), `demo`, or `live`. |
 | `AGRI_MAX_RESEARCH_QUESTIONS` | `4` | Maximum decomposed sub-questions (`1`–`8`). |
 | `LOG_LEVEL` | `INFO` | Structured JSON log level (`DEBUG`, `INFO`, `WARNING`, `ERROR`). |
@@ -195,15 +195,15 @@ make check
 export PROJECT_ID="your-gcp-project-id"
 export REGION="us-central1"
 
-gcloud builds submit --tag "${REGION}-docker.pkg.dev/${PROJECT_ID}/apps/agri-research:v0.2.0"
+gcloud builds submit --tag "${REGION}-docker.pkg.dev/${PROJECT_ID}/apps/agri-research:v0.2.1"
 
 gcloud run deploy gemini-agriculture-research-assistant \
-  --image "${REGION}-docker.pkg.dev/${PROJECT_ID}/apps/agri-research:v0.2.0" \
+  --image "${REGION}-docker.pkg.dev/${PROJECT_ID}/apps/agri-research:v0.2.1" \
   --region "${REGION}" \
   --platform managed \
   --allow-unauthenticated \
   --port 8080 \
-  --set-env-vars "AGRI_RESEARCH_MODE=live,GEMINI_MODEL=gemini-2.5-flash" \
+  --set-env-vars "AGRI_RESEARCH_MODE=live,GEMINI_MODEL=gemini-3.8-flash" \
   --set-secrets "GEMINI_API_KEY=gemini-api-key:latest"
 ```
 

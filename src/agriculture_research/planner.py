@@ -5,13 +5,12 @@ detection.
 from __future__ import annotations
 
 import re
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 
-from google import genai
-from google.genai import types
 from pydantic import BaseModel, Field
 
 from agriculture_research.config import Settings, get_settings
+from agriculture_research.gemini_client import InteractionsService
 from agriculture_research.models import (
     AgriculturalContext,
     CropResearchRequest,
@@ -20,7 +19,6 @@ from agriculture_research.models import (
     ResearchQuestion,
     SearchQuery,
 )
-from agriculture_research.telemetry import workflow_span
 
 TRUSTED_AGRI_DOMAINS: tuple[str, ...] = (
     "ars.usda.gov",
@@ -688,27 +686,21 @@ def _generate_queries_for_questions(
 
 
 class GeminiPlannerBackend:
-    """Live Gemini planner using structured outputs with deterministic safety normalization."""
+    """Live Gemini planner using the Interactions API with deterministic safety normalization."""
 
     def __init__(
         self,
-        client: genai.Client | None = None,
+        client: Any | None = None,
         settings: Settings | None = None,
+        interactions_service: InteractionsService | None = None,
     ) -> None:
         self._settings = settings or get_settings()
-        self._client = client
-
-    def _get_client(self) -> genai.Client:
-        if self._client is not None:
-            return self._client
-        api_key = self._settings.resolved_api_key()
-        if not api_key:
-            raise ValueError("GEMINI_API_KEY is required to use GeminiPlannerBackend.")
-        self._client = genai.Client(api_key=api_key)
-        return self._client
+        self._interactions = interactions_service or InteractionsService(
+            client=client,
+            settings=self._settings,
+        )
 
     async def build_plan(self, request: CropResearchRequest) -> ResearchPlan:
-        client = self._get_client()
         baseline_context = extract_context_deterministically(
             request.question,
             request.context_overrides,
@@ -725,36 +717,18 @@ class GeminiPlannerBackend:
             f"Maximum Research Questions: {request.max_questions}"
         )
 
-        config = types.GenerateContentConfig(
+        result = await self._interactions.create_interaction(
+            input_text=prompt,
+            operation="plan",
             system_instruction=PLANNER_SYSTEM_INSTRUCTION,
-            response_mime_type="application/json",
             response_schema=_GeminiPlanSchema,
+            use_google_search=False,
             temperature=0.1,
         )
 
-        with workflow_span(
-            "agriculture_research.gemini.generate",
-            attributes={
-                "workflow.stage": "gemini_call",
-                "gen_ai.operation": "plan",
-                "gen_ai.request.model": self._settings.gemini_model,
-                "research.mode": "live",
-            },
-        ):
-            response = await client.aio.models.generate_content(
-                model=self._settings.gemini_model,
-                contents=prompt,
-                config=config,
-            )
-
-        parsed: _GeminiPlanSchema | None = None
-        if hasattr(response, "parsed") and isinstance(response.parsed, _GeminiPlanSchema):
-            parsed = response.parsed
-        elif getattr(response, "text", None):
-            parsed = _GeminiPlanSchema.model_validate_json(str(response.text))
-
-        if parsed is None:
+        if not result.output_text:
             raise RuntimeError("Gemini planner returned an empty structured plan.")
+        parsed = _GeminiPlanSchema.model_validate_json(result.output_text)
 
         llm_context = AgriculturalContext(
             crop=parsed.crop or baseline_context.crop,

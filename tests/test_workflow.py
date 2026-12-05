@@ -138,9 +138,9 @@ async def test_missing_credentials_in_live_mode_raises_clear_configuration_error
 @pytest.mark.asyncio
 async def test_adk_agent_and_function_tools_work_offline() -> None:
     settings = Settings(GEMINI_API_KEY=None, AGRI_RESEARCH_MODE="demo")
-    adk_llm_agent = create_adk_agent(settings=settings, model_override="gemini-2.5-flash")
+    adk_llm_agent = create_adk_agent(settings=settings, model_override="gemini-3.8-flash")
     assert adk_llm_agent.name == "agriculture_research_agent"
-    assert adk_llm_agent.model == "gemini-2.5-flash"
+    assert adk_llm_agent.model == "gemini-3.8-flash"
     assert len(adk_llm_agent.tools) == 2
 
     ctx_out = await extract_crop_context_tool(PRIMARY_DEMO_QUESTION)

@@ -152,18 +152,18 @@ async def test_gemini_synthesis_backend_rejects_fabricated_source_ids_and_prescr
         )
     ]
 
-    class _FabricatingModels:
-        async def generate_content(self, **kwargs: Any) -> Any:
+    class _FabricatingInteractions:
+        async def create(self, **kwargs: Any) -> Any:
             # Cites non-existent [SRC99] -> must be rejected!
             bad = {
                 "summary": "Research shows drip works well [SRC1, SRC99].",
                 "model_synthesis": ["Use sensors [SRC1]."],
             }
-            return SimpleNamespace(text=json.dumps(bad), parsed=None)
+            return SimpleNamespace(output_text=json.dumps(bad), steps=[])
 
-    fake_client = SimpleNamespace(aio=SimpleNamespace(models=_FabricatingModels()))
+    fake_client = SimpleNamespace(aio=SimpleNamespace(interactions=_FabricatingInteractions()))
     backend = GeminiAnswerSynthesisBackend(
-        client=fake_client,  # type: ignore[arg-type]
+        client=fake_client,
         settings=Settings(GEMINI_API_KEY="AIza" + "FakeTestKey999999999"),
     )
     from agriculture_research.models import GroundedFinding
@@ -185,16 +185,16 @@ async def test_gemini_synthesis_backend_rejects_fabricated_source_ids_and_prescr
     )
     assert res is None
 
-    class _PrescribingModels:
-        async def generate_content(self, **kwargs: Any) -> Any:
+    class _PrescribingInteractions:
+        async def create(self, **kwargs: Any) -> Any:
             bad_dosage = {
                 "summary": "Apply 50 lb/acre nitrogen and spray every 7 days [SRC1].",
                 "model_synthesis": ["Follow fixed dosage."],
             }
-            return SimpleNamespace(text=json.dumps(bad_dosage), parsed=None)
+            return SimpleNamespace(output_text=json.dumps(bad_dosage), steps=[])
 
     backend_dosage = GeminiAnswerSynthesisBackend(
-        client=SimpleNamespace(aio=SimpleNamespace(models=_PrescribingModels())),  # type: ignore[arg-type]
+        client=SimpleNamespace(aio=SimpleNamespace(interactions=_PrescribingInteractions())),
         settings=Settings(GEMINI_API_KEY="AIza" + "FakeTestKey999999999"),
     )
     res_dosage = await backend_dosage.synthesize_narrative(

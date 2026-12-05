@@ -8,10 +8,12 @@ from datetime import date
 from typing import Any, Protocol
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
-from google import genai
-from google.genai import types
-
 from agriculture_research.config import Settings, get_settings, redact_secrets
+from agriculture_research.gemini_client import (
+    GeminiInteractionError,
+    InteractionsService,
+    ParsedInteractionResult,
+)
 from agriculture_research.models import (
     SOURCE_AUTHORITY_PRIORITY,
     AgriculturalContext,
@@ -19,7 +21,7 @@ from agriculture_research.models import (
     SourceRecord,
     SourceType,
 )
-from agriculture_research.telemetry import get_metrics_recorder, workflow_span
+from agriculture_research.telemetry import get_metrics_recorder
 
 logger = logging.getLogger("agriculture_research.retrieval")
 
@@ -435,41 +437,26 @@ def extract_grounding_metadata_safely(
 
 
 class GeminiSearchRetrievalBackend:
-    """Official Google GenAI SDK + Google Search Grounding retrieval backend."""
+    """Official Google GenAI Interactions API + Google Search Grounding retrieval backend."""
 
     def __init__(
         self,
-        client: genai.Client | None = None,
+        client: Any | None = None,
         settings: Settings | None = None,
+        interactions_service: InteractionsService | None = None,
     ) -> None:
         self._settings = settings or get_settings()
-        self._client = client
-
-    def _get_client(self) -> genai.Client:
-        if self._client is not None:
-            return self._client
-        api_key = self._settings.resolved_api_key()
-        if not api_key:
-            raise ValueError(
-                "GEMINI_API_KEY is not configured; cannot execute live Google Search grounding."
-            )
-        self._client = genai.Client(api_key=api_key)
-        return self._client
+        self._interactions = interactions_service or InteractionsService(
+            client=client,
+            settings=self._settings,
+        )
 
     async def retrieve_for_query(
         self,
         query: SearchQuery,
         context: AgriculturalContext,
     ) -> QueryRetrievalOutcome:
-        """Run a single grounded search request and extract verified sources and evidence
-        segments.
-        """
-        try:
-            client = self._get_client()
-        except Exception as exc:
-            safe_err = redact_secrets(str(exc))
-            return QueryRetrievalOutcome(query=query, error=safe_err)
-
+        """Run a grounded Interactions API search and extract verified sources & citations."""
         context_bits = [
             f"Crop: {context.crop or 'unspecified'}",
             f"Soil: {context.soil_type or 'unspecified'}",
@@ -485,77 +472,90 @@ class GeminiSearchRetrievalBackend:
             "Summarize only factual findings grounded in retrieved agricultural sources."
         )
 
-        grounding_tool = types.Tool(google_search=types.GoogleSearch())
-        config = types.GenerateContentConfig(
-            system_instruction=GROUNDED_RETRIEVAL_INSTRUCTION,
-            tools=[grounding_tool],
-            temperature=0.0,
-        )
-
-        response: Any = None
-        last_exc: Exception | None = None
-        models_to_try = [self._settings.gemini_model]
-        if (
-            self._settings.gemini_fallback_model
-            and self._settings.gemini_fallback_model not in models_to_try
-        ):
-            models_to_try.append(self._settings.gemini_fallback_model)
-
-        for model_name in models_to_try:
-            try:
-                with workflow_span(
-                    "agriculture_research.google_search_grounding",
-                    attributes={
-                        "workflow.stage": "google_search_grounding",
-                        "gen_ai.operation": "google_search_grounding",
-                        "gen_ai.request.model": model_name,
-                        "research.mode": "live",
-                    },
-                ):
-                    response = await client.aio.models.generate_content(
-                        model=model_name,
-                        contents=prompt,
-                        config=config,
-                    )
-                last_exc = None
-                break
-            except Exception as exc:
-                last_exc = exc
-                get_metrics_recorder().record_grounding_failure(
-                    mode="live",
-                    error_type=type(exc).__name__,
-                    surface=self._settings.agri_execution_surface,
+        try:
+            parsed_interaction: ParsedInteractionResult = (
+                await self._interactions.create_interaction(
+                    input_text=prompt,
+                    operation="google_search_grounding",
+                    system_instruction=GROUNDED_RETRIEVAL_INSTRUCTION,
+                    use_google_search=True,
+                    temperature=0.0,
                 )
-                logger.warning(
-                    "Grounded search model attempt failed",
-                    extra={
-                        "structured_data": {
-                            "query_id": query.query_id,
-                            "model": model_name,
-                            "error": str(exc),
-                        }
-                    },
-                )
-
-        if last_exc is not None or response is None:
-            safe_err = redact_secrets(str(last_exc) if last_exc else "Empty Gemini response")
+            )
+        except Exception as exc:
+            err_type = (
+                exc.kind.value if isinstance(exc, GeminiInteractionError) else type(exc).__name__
+            )
+            get_metrics_recorder().record_grounding_failure(
+                mode="live",
+                error_type=err_type,
+                surface=self._settings.agri_execution_surface,
+            )
+            safe_err = redact_secrets(str(exc))
             return QueryRetrievalOutcome(query=query, error=safe_err)
 
-        candidates = getattr(response, "candidates", None) or []
-        if not candidates:
-            return QueryRetrievalOutcome(
-                query=query,
-                warning=f"No candidates returned by Gemini for {query.query_id}.",
+        retrieval_today = date.today().isoformat()
+        crop_list = [context.crop] if context.crop else []
+        sources_by_url: dict[str, SourceRecord] = {}
+        findings: list[RawRetrievedFinding] = []
+        supports: list[RawGroundingSupport] = []
+
+        for cit in parsed_interaction.citations:
+            canonical = canonicalize_url(cit.url)
+            if not canonical:
+                continue
+            title_str = (
+                cit.title
+                if cit.title and cit.title.strip()
+                else (urlparse(canonical).netloc or "Untitled Web Source")
             )
+            if canonical not in sources_by_url:
+                source_type, tier, publisher = classify_agricultural_source(canonical, title_str)
+                sources_by_url[canonical] = SourceRecord(
+                    source_id=f"{query.query_id}_C{len(sources_by_url) + 1}",
+                    title=title_str,
+                    canonical_url=canonical,
+                    raw_urls=[cit.url],
+                    publisher=publisher,
+                    source_type=source_type,
+                    authority_tier=tier,
+                    publication_date=None,
+                    retrieval_date=retrieval_today,
+                    geographic_scope=context.location or "General / Unspecified",
+                    crop_applicability=list(crop_list),
+                    supporting_snippets=[],
+                    grounding_metadata={
+                        "query_id": query.query_id,
+                        "interaction_id": parsed_interaction.interaction_id,
+                        "model_used": parsed_interaction.model_used,
+                    },
+                )
+            src_rec = sources_by_url[canonical]
+            if cit.cited_text:
+                if cit.cited_text not in src_rec.supporting_snippets:
+                    src_rec.supporting_snippets.append(cit.cited_text)
+                supports.append(
+                    RawGroundingSupport(
+                        segment_text=cit.cited_text,
+                        chunk_indices=[],
+                    )
+                )
+                findings.append(
+                    RawRetrievedFinding(
+                        extracted_fact=cit.cited_text,
+                        direct_snippet=cit.cited_text,
+                        model_interpretation=None,
+                        source_url=src_rec.canonical_url,
+                        source_title=src_rec.title,
+                        publisher_hint=src_rec.publisher,
+                        geographic_scope=src_rec.geographic_scope,
+                        crop_applicability=list(src_rec.crop_applicability),
+                        crop_stage_relevance=context.growth_stage or "General",
+                        stance=_infer_segment_stance(cit.cited_text),
+                    )
+                )
 
-        candidate = candidates[0]
-        grounding_metadata = getattr(candidate, "grounding_metadata", None)
-        executed_queries, sources, supports = extract_grounding_metadata_safely(
-            grounding_metadata,
-            query=query,
-            context=context,
-        )
-
+        sources = list(sources_by_url.values())
         if not sources:
             get_metrics_recorder().record_grounding_failure(
                 mode="live",
@@ -564,64 +564,43 @@ class GeminiSearchRetrievalBackend:
             )
             return QueryRetrievalOutcome(
                 query=query,
-                executed_web_queries=executed_queries,
+                executed_web_queries=parsed_interaction.executed_search_queries,
                 warning=(
-                    f"Grounding metadata returned no verifiable source URLs for {query.query_id}; "
-                    "ungrounded model text was not promoted to verified evidence."
+                    f"Interactions grounding returned no verifiable source URLs for "
+                    f"{query.query_id}; ungrounded model text was not promoted to verified "
+                    "evidence."
                 ),
             )
 
-        findings: list[RawRetrievedFinding] = []
-        if supports:
-            for sup in supports:
-                for chunk_idx in sup.chunk_indices:
-                    if 0 <= chunk_idx < len(sources):
-                        src = sources[chunk_idx]
-                        src.supporting_snippets.append(sup.segment_text)
-                        findings.append(
-                            RawRetrievedFinding(
-                                extracted_fact=sup.segment_text,
-                                direct_snippet=sup.segment_text,
-                                model_interpretation=None,
-                                source_url=src.canonical_url,
-                                source_title=src.title,
-                                publisher_hint=src.publisher,
-                                geographic_scope=src.geographic_scope,
-                                crop_applicability=list(src.crop_applicability),
-                                crop_stage_relevance=context.growth_stage or "General",
-                                stance=_infer_segment_stance(sup.segment_text),
-                            )
-                        )
-        else:
-            response_text = (getattr(response, "text", None) or "").strip()
-            if response_text and sources:
-                primary_src = sorted(sources, key=lambda s: s.authority_tier)[0]
-                first_sentence = response_text.split(". ")[0].strip()
-                if first_sentence:
-                    findings.append(
-                        RawRetrievedFinding(
-                            extracted_fact=first_sentence,
-                            direct_snippet=None,
-                            model_interpretation=(
-                                "Synthesized from grounded response without segment-level "
-                                "grounding_supports indices."
-                            ),
-                            source_url=primary_src.canonical_url,
-                            source_title=primary_src.title,
-                            publisher_hint=primary_src.publisher,
-                            geographic_scope=primary_src.geographic_scope,
-                            crop_applicability=list(primary_src.crop_applicability),
-                            crop_stage_relevance=context.growth_stage or "General",
-                            stance="qualifies",
-                        )
+        if not findings and parsed_interaction.output_text:
+            primary_src = sorted(sources, key=lambda s: s.authority_tier)[0]
+            first_sentence = parsed_interaction.output_text.split(". ")[0].strip()
+            if first_sentence:
+                findings.append(
+                    RawRetrievedFinding(
+                        extracted_fact=first_sentence,
+                        direct_snippet=None,
+                        model_interpretation=(
+                            "Synthesized from grounded response without segment-level "
+                            "URL citation indices."
+                        ),
+                        source_url=primary_src.canonical_url,
+                        source_title=primary_src.title,
+                        publisher_hint=primary_src.publisher,
+                        geographic_scope=primary_src.geographic_scope,
+                        crop_applicability=list(primary_src.crop_applicability),
+                        crop_stage_relevance=context.growth_stage or "General",
+                        stance="qualifies",
                     )
+                )
 
         return QueryRetrievalOutcome(
             query=query,
-            executed_web_queries=executed_queries,
+            executed_web_queries=parsed_interaction.executed_search_queries,
             sources=sources,
             findings=findings,
             supports=supports,
+            warning=parsed_interaction.fallback_warning,
         )
 
 

@@ -26,6 +26,7 @@ from agriculture_research.demo import (
     build_demo_supplementary_claims,
 )
 from agriculture_research.evidence import aggregate_evidence
+from agriculture_research.gemini_client import InteractionsService
 from agriculture_research.models import (
     CropResearchRequest,
     GroundedResearchResponse,
@@ -136,6 +137,34 @@ class ResearchWorkflow:
             effective_mode
         )
 
+        warnings: list[str] = []
+        if (
+            effective_mode == "live"
+            and self._planner_override is None
+            and self._retrieval_override is None
+        ):
+            try:
+                startup_service = InteractionsService(settings=self._settings)
+                _resolved_model, fallback_warn = await startup_service.validate_startup_models()
+                if fallback_warn:
+                    warnings.append(fallback_warn)
+                if isinstance(planner_backend, GeminiPlannerBackend):
+                    planner_backend._interactions = startup_service
+                if isinstance(retrieval_backend, GeminiSearchRetrievalBackend):
+                    retrieval_backend._interactions = startup_service
+                if isinstance(synthesis_backend, GeminiAnswerSynthesisBackend):
+                    synthesis_backend._interactions = startup_service
+            except ConfigurationError as cfg_err:
+                metrics_rec.record_workflow_start(mode="live", surface=surface)
+                metrics_rec.record_workflow_failure(
+                    mode="live",
+                    error_type=type(cfg_err).__name__,
+                    duration_seconds=max(0.0, time.perf_counter() - overall_start),
+                    surface=surface,
+                )
+                flush_telemetry()
+                raise
+
         run_id = f"agri_{uuid.uuid4().hex[:12]}"
         started_at = datetime.now(UTC).isoformat()
         metrics_rec.record_workflow_start(mode=effective_mode, surface=surface)
@@ -155,8 +184,6 @@ class ResearchWorkflow:
         def emit_update(step: WorkflowStep) -> None:
             if on_step_update is not None:
                 on_step_update(step, trace_model)
-
-        warnings: list[str] = []
 
         try:
             with workflow_span(
