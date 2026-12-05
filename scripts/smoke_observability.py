@@ -131,6 +131,70 @@ def run_smoke_suite(repo_root: Path, project_name: str) -> None:
         timeout_seconds=30.0,
     )
 
+    # 1b. Google ADK Dev UI health & agent discovery
+    _poll_until(
+        "Google ADK Dev UI health & crop_research_agent discovery (http://localhost:8000/list-apps)",
+        lambda: (
+            "crop_research_agent" in json.loads(_http_get("http://localhost:8000/list-apps")[1])
+        ),
+        timeout_seconds=45.0,
+    )
+
+    # 1c. Create ADK session, verify state, and verify persistence across adk-dev-ui restart
+    def _create_and_verify_adk_session() -> str:
+        req = urllib.request.Request(
+            "http://localhost:8000/apps/crop_research_agent/users/smoke_user/sessions",
+            data=json.dumps({"state": {"selected_run_id": "demo_smoke_seed"}}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=5.0) as resp:
+            if resp.status != 200:
+                raise RuntimeError(f"ADK session creation returned HTTP {resp.status}")
+            created = json.loads(resp.read().decode("utf-8"))
+        sid = str(created.get("id") or "")
+        if not sid:
+            raise RuntimeError("ADK session creation did not return session id")
+        if created.get("state", {}).get("selected_run_id") != "demo_smoke_seed":
+            raise RuntimeError("ADK session state missing selected_run_id")
+        return sid
+
+    adk_session_id = _create_and_verify_adk_session()
+    print(f"  [PASS] Created ADK Dev UI session (id={adk_session_id}) with selected_run_id")
+
+    subprocess.run(
+        [
+            "docker",
+            "compose",
+            "-p",
+            project_name,
+            "-f",
+            str(repo_root / "compose.yaml"),
+            "restart",
+            "adk-dev-ui",
+        ],
+        cwd=str(repo_root),
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=True,
+    )
+
+    def _check_adk_session_persisted() -> bool:
+        status, raw = _http_get(
+            f"http://localhost:8000/apps/crop_research_agent/users/smoke_user/sessions/{adk_session_id}"
+        )
+        if status != 200:
+            raise RuntimeError(f"Persisted ADK session returned HTTP {status}")
+        data = json.loads(raw)
+        return data.get("id") == adk_session_id
+
+    _poll_until(
+        f"ADK Dev UI session ({adk_session_id}) persisted across container restart",
+        _check_adk_session_persisted,
+        timeout_seconds=45.0,
+    )
+
     # 2. OpenTelemetry Collector health + OTLP ports
     _poll_until(
         "OpenTelemetry Collector health (http://localhost:13133/)",

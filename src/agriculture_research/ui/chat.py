@@ -70,6 +70,7 @@ def render_chat_tab(
     run_id = selected_run.trace.run_id
     src_map = {s.source_id: s for s in selected_run.sources}
     grafana_base = settings.grafana_url.rstrip("/")
+    adk_base = settings.adk_dev_ui_url.rstrip("/")
 
     top1, top2 = st.columns([8, 2])
     with top1:
@@ -83,6 +84,14 @@ def render_chat_tab(
         if st.button("↺ Reset Chat", width="stretch", key=f"reset_chat_{run_id}"):
             reset_chat_for_run(run_id)
             st.rerun()
+
+    st.caption(
+        f"🤖 **Google ADK Dev UI (`crop_research_agent`):** "
+        f"[Open Agent in ADK Dev UI]({adk_base}) · "
+        f"[Inspect session state]({adk_base}) *(State tab)* · "
+        f"[View agent events]({adk_base}) *(Events tab)* · "
+        f"[Open evaluations]({adk_base}) *(Eval tab)*"
+    )
 
     # Suggested Follow-Up Prompts
     st.caption("Suggested follow-up questions (click to ask):")

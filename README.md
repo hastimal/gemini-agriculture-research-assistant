@@ -5,7 +5,7 @@
 [![CI](https://github.com/hastimal/gemini-agriculture-research-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/hastimal/gemini-agriculture-research-assistant/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB.svg)](pyproject.toml)
-[![Release: v0.3.1](https://img.shields.io/badge/release-v0.3.1-2d6a4f.svg)](https://github.com/hastimal/gemini-agriculture-research-assistant/releases)
+[![Release: v0.3.2](https://img.shields.io/badge/release-v0.3.2-2d6a4f.svg)](https://github.com/hastimal/gemini-agriculture-research-assistant/releases)
 
 An open-source, evidence-grounded crop research assistant built with **Gemini**, **Google ADK**, **Google Search Grounding**, **OpenTelemetry**, **Prometheus**, **Grafana**, **Tempo**, and **Streamlit**. Designed for developers, agricultural researchers, Cooperative Extension professionals, educators, and students learning how to build responsible, observable AI research workflows.
 
@@ -32,6 +32,7 @@ Running `./scripts/run_all.sh` with no arguments safely defaults to `demo` mode,
 | Service | Local URL / Endpoint | Host Port | Purpose |
 | :--- | :--- | :---: | :--- |
 | **Crop Research Assistant** | http://localhost:8501 | `8501` | 6-tab Streamlit *Crop Research Assistant* UI (`Research`, `Query Fan-Out`, `Evidence`, `Verification`, `Research Agent`, `Traces`) |
+| **Google ADK Dev UI** | http://localhost:8000 | `8000` | Official `adk web` interface for `crop_research_agent` (Sessions, State, Events, Tools, Eval; bound to `127.0.0.1`) |
 | **Grafana** | http://localhost:3000 | `3000` | Provisioned **Overview** (`agriculture-research-overview`) & **Trace Explorer** (`agriculture-research-traces`) dashboards |
 | **Prometheus** | http://localhost:9090 | `9090` | Scrapes Collector metrics (`5s` interval) with 7-day / 1 GB bounded local retention |
 | **Grafana Tempo** | http://localhost:3200 | `3200` | Distributed trace backend storing nested workflow, stage, ADK, and Gemini spans |

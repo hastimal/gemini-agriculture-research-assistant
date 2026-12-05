@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import io
 import json
@@ -17,6 +18,7 @@ from agriculture_research.models import (
     AgriculturalContext,
     GroundedResearchResponse,
 )
+from agriculture_research.run_store import SharedRunStore
 
 MAX_SESSION_RUNS = 20
 
@@ -90,7 +92,7 @@ def build_context_overrides_from_inputs(
 
 
 def register_completed_run(response: GroundedResearchResponse) -> None:
-    """Prepend a newly completed run to session history and make it the active selection."""
+    """Prepend a newly completed run to session history, export shared snapshot, and select it."""
     init_ui_session_state()
     runs: list[GroundedResearchResponse] = list(st.session_state["runs_history"])
     runs = [r for r in runs if r.trace.run_id != response.trace.run_id]
@@ -99,6 +101,8 @@ def register_completed_run(response: GroundedResearchResponse) -> None:
     st.session_state["selected_run_id"] = response.trace.run_id
     st.session_state["research_response"] = response
     st.session_state["research_error"] = None
+    with contextlib.suppress(OSError):
+        SharedRunStore().export_run(response)
 
 
 def list_session_runs() -> list[GroundedResearchResponse]:

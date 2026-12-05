@@ -33,11 +33,13 @@ RUN groupadd -g 1000 appuser && \
 
 COPY --from=builder /install /install
 COPY src ./src
+COPY agents ./agents
 COPY scripts ./scripts
 COPY assets ./assets
 COPY README.md LICENSE ./
 
-RUN chown -R appuser:appuser /app
+RUN mkdir -p /data/runs /data/adk/artifacts && \
+    chown -R appuser:appuser /app /data
 
 USER appuser
 

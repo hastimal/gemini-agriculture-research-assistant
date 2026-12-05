@@ -142,7 +142,7 @@ class Settings(BaseSettings):
         alias="OTEL_SERVICE_NAME",
     )
     otel_service_version: str = Field(
-        default="0.3.1",
+        default="0.3.2",
         alias="OTEL_SERVICE_VERSION",
     )
     otel_deployment_environment: str = Field(
@@ -168,6 +168,14 @@ class Settings(BaseSettings):
     tempo_internal_url: str | None = Field(
         default=None,
         alias="TEMPO_INTERNAL_URL",
+    )
+    agri_shared_runs_dir: str = Field(
+        default="/tmp/agriculture_research_runs",
+        alias="AGRI_SHARED_RUNS_DIR",
+    )
+    adk_dev_ui_url: str = Field(
+        default="http://localhost:8000",
+        alias="ADK_DEV_UI_URL",
     )
 
     @field_validator(

@@ -226,6 +226,7 @@ def test_observability_configs_and_compose_structure_are_valid() -> None:
     services = compose_data["services"]
     expected_services = {
         "agriculture-research-app",
+        "adk-dev-ui",
         "otel-collector",
         "tempo",
         "prometheus",

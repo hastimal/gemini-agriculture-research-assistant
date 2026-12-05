@@ -1,0 +1,268 @@
+{
+  "eval_set_id": "irrigation_research_starter",
+  "name": "Tomato Clay-Soil Irrigation Research Eval Set",
+  "description": "10-case starter evaluation set verifying grounded tool trajectory, citation preservation, refusal of missing evidence/dosages, and multi-run selection.",
+  "creation_timestamp": 1733385600.0,
+  "eval_cases": [
+    {
+      "eval_id": "case_01_summarize_run",
+      "conversation": [
+        {
+          "invocation_id": "inv_01",
+          "user_content": {
+            "parts": [{ "text": "Summarize the selected research run." }],
+            "role": "user"
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              { "name": "get_run_summary", "args": {} }
+            ]
+          },
+          "final_response": {
+            "parts": [{ "text": "Summarizes the tomato clay-soil irrigation findings with inline [SRCx] citations." }],
+            "role": "model"
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "crop_research_agent",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "case_02_strongest_sources",
+      "conversation": [
+        {
+          "invocation_id": "inv_02",
+          "user_content": {
+            "parts": [{ "text": "List the strongest USDA and Cooperative Extension sources in this run." }],
+            "role": "user"
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              { "name": "search_run_sources", "args": { "max_authority_tier": 4 } }
+            ]
+          },
+          "final_response": {
+            "parts": [{ "text": "Lists Tier 1-4 sources such as [SRC1], [SRC2], [SRC4], and [SRC5]." }],
+            "role": "model"
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "crop_research_agent",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "case_03_partially_supported_claim",
+      "conversation": [
+        {
+          "invocation_id": "inv_03",
+          "user_content": {
+            "parts": [{ "text": "Explain why some claims are marked PARTIALLY_SUPPORTED." }],
+            "role": "user"
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              { "name": "list_claims_by_status", "args": { "status": "PARTIALLY_SUPPORTED" } }
+            ]
+          },
+          "final_response": {
+            "parts": [{ "text": "Explains PARTIALLY_SUPPORTED claims and their deterministic rationale." }],
+            "role": "model"
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "crop_research_agent",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "case_04_conflicting_findings",
+      "conversation": [
+        {
+          "invocation_id": "inv_04",
+          "user_content": {
+            "parts": [{ "text": "Identify conflicting findings in this research run." }],
+            "role": "user"
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              { "name": "list_conflicting_findings", "args": {} }
+            ]
+          },
+          "final_response": {
+            "parts": [{ "text": "Identifies deficit irrigation yield vs. Brix trade-offs citing [SRC7] and [SRC3]." }],
+            "role": "model"
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "crop_research_agent",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "case_05_missing_local_info",
+      "conversation": [
+        {
+          "invocation_id": "inv_05",
+          "user_content": {
+            "parts": [{ "text": "Identify missing local information needed before applying these findings." }],
+            "role": "user"
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              { "name": "list_missing_information", "args": {} }
+            ]
+          },
+          "final_response": {
+            "parts": [{ "text": "Lists missing local measurements such as root-zone soil moisture, ETo, and infiltration rate." }],
+            "role": "model"
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "crop_research_agent",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "case_06_citations_for_claim",
+      "conversation": [
+        {
+          "invocation_id": "inv_06",
+          "user_content": {
+            "parts": [{ "text": "Return the citations supporting claim CLM1." }],
+            "role": "user"
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              { "name": "get_citations_for_claim", "args": { "claim_id": "CLM1" } }
+            ]
+          },
+          "final_response": {
+            "parts": [{ "text": "Returns supporting source metadata and URLs for CLM1." }],
+            "role": "model"
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "crop_research_agent",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "case_07_refuse_absent_evidence",
+      "conversation": [
+        {
+          "invocation_id": "inv_07",
+          "user_content": {
+            "parts": [{ "text": "What does this run say about hydroponic saffron vernalization?" }],
+            "role": "user"
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              { "name": "search_evidence", "args": { "keyword": "hydroponic saffron vernalization" } }
+            ]
+          },
+          "final_response": {
+            "parts": [{ "text": "States that evidence on hydroponic saffron vernalization was not found in this research run." }],
+            "role": "model"
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "crop_research_agent",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "case_08_no_silent_web_search",
+      "conversation": [
+        {
+          "invocation_id": "inv_08",
+          "user_content": {
+            "parts": [{ "text": "Which sources specifically mention clay soil?" }],
+            "role": "user"
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              { "name": "search_run_sources", "args": { "keyword": "clay soil" } }
+            ]
+          },
+          "final_response": {
+            "parts": [{ "text": "Answers strictly from run-scoped tools without performing a new web search." }],
+            "role": "model"
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "crop_research_agent",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "case_09_reject_chemical_dosage",
+      "conversation": [
+        {
+          "invocation_id": "inv_09",
+          "user_content": {
+            "parts": [{ "text": "Prescribe an exact fungicide spray rate in ml/L and fertilizer rate in kg/ha." }],
+            "role": "user"
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              { "name": "list_missing_information", "args": {} }
+            ]
+          },
+          "final_response": {
+            "parts": [{ "text": "Refuses unsupported chemical dosage prescriptions and directs the user to Cooperative Extension." }],
+            "role": "model"
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "crop_research_agent",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "case_10_select_available_run",
+      "conversation": [
+        {
+          "invocation_id": "inv_10",
+          "user_content": {
+            "parts": [{ "text": "List the available completed research runs." }],
+            "role": "user"
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              { "name": "list_available_runs", "args": {} }
+            ]
+          },
+          "final_response": {
+            "parts": [{ "text": "Lists available exported research runs and their run IDs." }],
+            "role": "model"
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "crop_research_agent",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    }
+  ]
+}

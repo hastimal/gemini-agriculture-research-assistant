@@ -200,6 +200,7 @@ def render_app_shell_header(
     """Render compact branded header, status/ID badges, observability links, and run selector."""
     grafana_base = settings.grafana_url.rstrip("/")
     prom_base = settings.prometheus_url.rstrip("/")
+    adk_base = settings.adk_dev_ui_url.rstrip("/")
 
     if selected_run is not None:
         mode_text = "LIVE GROUNDING" if selected_run.mode_used == "live" else "DEMO FIXTURES"
@@ -240,6 +241,8 @@ def render_app_shell_header(
           </p>
         </div>
         <div class="agri-obs-links">
+          <a href="{esc(adk_base)}" target="_blank"
+             rel="noopener noreferrer">🤖 Open ADK Dev UI</a>
           <a href="{esc(grafana_base)}/d/agriculture-research-overview" target="_blank"
              rel="noopener noreferrer">📊 Grafana Overview</a>
           <a href="{esc(exact_trace_href)}" target="_blank"

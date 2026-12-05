@@ -16,6 +16,7 @@ SERVICES=(
   "prometheus"
   "grafana"
   "agriculture-research-app"
+  "adk-dev-ui"
 )
 
 REQUIRED_FILES=(
@@ -161,11 +162,18 @@ print_endpoints() {
   cat <<'EOF'
 
 Crop Research Assistant: http://localhost:8501
+Google ADK Dev UI:       http://localhost:8000
 Grafana:                 http://localhost:3000
 Prometheus:              http://localhost:9090
 Tempo:                   http://localhost:3200
 OTLP gRPC:               localhost:4317
 OTLP HTTP:               localhost:4318
+
+ADK Agent: crop_research_agent
+ADK Sessions: persistent local SQLite
+ADK State: visible in the State inspector
+ADK Events: visible in the Events panel
+ADK Evaluations: available in the Eval tab
 EOF
 }
 
@@ -258,10 +266,10 @@ stop_stack() {
 
 clean_stack() {
   check_prerequisites
-  echo "NOTICE: Removing '${PROJECT_NAME}' containers AND deleting local observability volumes (tempo_data, prometheus_data, grafana_data)..."
+  echo "WARNING: Removing '${PROJECT_NAME}' containers AND permanently deleting local observability & ADK volumes (tempo_data, prometheus_data, grafana_data, shared_runs_data, adk_data — including persistent ADK sessions and artifacts)..."
   docker compose --project-directory "${REPO_ROOT}" --env-file /dev/null \
     -p "${PROJECT_NAME}" -f "${COMPOSE_FILE}" down -v --remove-orphans
-  echo "Local observability containers and volumes removed."
+  echo "Local observability and ADK volumes removed."
 }
 
 main() {
