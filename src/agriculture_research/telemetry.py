@@ -1,65 +1,215 @@
-"""OpenTelemetry instrumentation, secret-safe span processing, and in-memory trace store."""
+"""OpenTelemetry traces, metrics, OTLP export, redaction guardrails, and in-memory trace store."""
 
 from __future__ import annotations
 
 import contextlib
+import logging
+import re
 import threading
 import time
 from collections import deque
-from collections.abc import Generator
+from collections.abc import Generator, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
-from urllib.parse import urlparse
 
-from opentelemetry import trace
+from opentelemetry import metrics, trace
+from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
+from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+from opentelemetry.metrics import CallbackOptions, Histogram, Observation
+from opentelemetry.sdk.metrics import MeterProvider
+from opentelemetry.sdk.metrics.export import (
+    InMemoryMetricReader,
+    MetricReader,
+    PeriodicExportingMetricReader,
+)
+from opentelemetry.sdk.metrics.view import ExplicitBucketHistogramAggregation, View
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import ReadableSpan, SpanProcessor, TracerProvider
+from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from opentelemetry.trace import Span, StatusCode, Tracer
 
-from agriculture_research.config import get_settings, is_sensitive_key, redact_secrets
+from agriculture_research.config import Settings, get_settings, is_sensitive_key, redact_secrets
+
+logger = logging.getLogger("agriculture_research.telemetry")
 
 _TRACER_NAME = "agriculture_research"
+_METER_NAME = "agriculture_research"
+
+LATENCY_HISTOGRAM_BUCKETS: tuple[float, ...] = (
+    0.002,
+    0.005,
+    0.01,
+    0.025,
+    0.05,
+    0.1,
+    0.25,
+    0.5,
+    1.0,
+    2.5,
+    5.0,
+    10.0,
+    30.0,
+)
+
+# Strictly bounded trace attribute prefixes / exact names permitted on spans.
+ALLOWED_TRACE_ATTRIBUTE_KEYS: frozenset[str] = frozenset(
+    {
+        "service.name",
+        "service.version",
+        "deployment.environment",
+        "research.mode",
+        "research.question_count",
+        "research.query_count",
+        "research.source_count",
+        "research.raw_source_count",
+        "research.duplicate_merge_count",
+        "research.evidence_count",
+        "research.claim_count",
+        "research.supported_claim_count",
+        "research.partially_supported_claim_count",
+        "research.conflicting_claim_count",
+        "research.unknown_claim_count",
+        "research.suppressed_claim_count",
+        "research.missing_info_count",
+        "research.provided_facts_count",
+        "research.inferred_context_count",
+        "workflow.run_id",
+        "workflow.stage",
+        "workflow.status",
+        "workflow.duration_ms",
+        "workflow.surface",
+        "gen_ai.operation",
+        "gen_ai.request.model",
+        "adk.app_name",
+        "adk.model",
+        "error.type",
+    }
+)
+
+# Strictly bounded low-cardinality metric label keys and value validators.
+ALLOWED_METRIC_LABEL_KEYS: frozenset[str] = frozenset(
+    {
+        "research_mode",
+        "workflow_stage",
+        "workflow_status",
+        "error_type",
+        "surface",
+    }
+)
+
+_ALLOWED_STAGES: frozenset[str] = frozenset(
+    {
+        "workflow",
+        "request_interpretation",
+        "planning",
+        "query_generation",
+        "retrieval",
+        "evidence_aggregation",
+        "verification",
+        "answer_composition",
+        "gemini_call",
+        "google_search_grounding",
+        "adk_orchestration",
+    }
+)
+
+_ALLOWED_STATUSES: frozenset[str] = frozenset(
+    {
+        "ok",
+        "completed",
+        "degraded",
+        "failed",
+        "error",
+    }
+)
+
+_SAFE_TOKEN_RE = re.compile(r"^[A-Za-z0-9_.\-]{1,64}$")
+
 _init_lock = threading.Lock()
 _initialized = False
+_tracer_provider: TracerProvider | None = None
+_meter_provider: MeterProvider | None = None
+_in_memory_metric_reader: InMemoryMetricReader | None = None
+_metrics_recorder: AgricultureMetricsRecorder | None = None
+_active_otlp_endpoint: str | None = None
 
 
-def sanitize_url(url: str) -> str:
-    """Strip query parameters, fragments, and credentials from URLs in telemetry."""
-    try:
-        parsed = urlparse(url)
-        if not parsed.scheme or not parsed.netloc:
-            return redact_secrets(url)
-        host = parsed.netloc.split("@")[-1]
-        return f"{parsed.scheme}://{host}{parsed.path}"
-    except Exception:
-        return "[REDACTED_URL]"
+def normalize_otlp_http_base(endpoint: str | None) -> str | None:
+    """Normalize an OTLP HTTP base endpoint (stripping trailing /v1/traces or /v1/metrics)."""
+    if not endpoint or not endpoint.strip():
+        return None
+    cleaned = endpoint.strip().rstrip("/")
+    for suffix in ("/v1/traces", "/v1/metrics"):
+        if cleaned.endswith(suffix):
+            cleaned = cleaned[: -len(suffix)]
+    return cleaned
 
 
 def sanitize_telemetry_value(value: Any, extra_secrets: tuple[str, ...] = ()) -> Any:
-    """Produce an OpenTelemetry-safe attribute value stripped of secrets and raw prompts."""
+    """Produce a bounded, secret-free, URL-free OpenTelemetry attribute value."""
     if value is None:
-        return ""
+        return None
     if isinstance(value, bool):
         return value
     if isinstance(value, (int, float)):
         return value
     if isinstance(value, str):
         stripped = value.strip()
-        if stripped.startswith(("http://", "https://")):
-            return sanitize_url(stripped)
+        if not stripped:
+            return ""
+        lowered = stripped.lower()
+        if lowered.startswith(("http://", "https://")) or "://" in lowered:
+            return None
         cleaned = redact_secrets(stripped, extra_secrets)
-        return cleaned[:500] + ("..." if len(cleaned) > 500 else "")
-    if isinstance(value, (list, tuple)):
-        return [
-            sanitize_telemetry_value(item, extra_secrets)
-            for item in value
-            if item is not None and isinstance(item, (bool, int, float, str))
-        ]
-    if isinstance(value, dict):
-        return f"<dict keys={len(value)}>"
-    cleaned = redact_secrets(str(value), extra_secrets)
-    return cleaned[:500]
+        if "[REDACTED]" in cleaned:
+            return "[REDACTED]"
+        # Bounded length to prevent accidental prompt, question, or excerpt leakage
+        return cleaned[:80]
+    return None
+
+
+def sanitize_span_attributes(
+    attributes: dict[str, Any] | None,
+    extra_secrets: tuple[str, ...] = (),
+) -> dict[str, bool | int | float | str]:
+    """Filter span attributes strictly to bounded non-sensitive allowlisted keys."""
+    if not attributes:
+        return {}
+    safe: dict[str, bool | int | float | str] = {}
+    for raw_key, raw_val in attributes.items():
+        key = str(raw_key).strip()
+        if is_sensitive_key(key) or key not in ALLOWED_TRACE_ATTRIBUTE_KEYS:
+            continue
+        sanitized_val = sanitize_telemetry_value(raw_val, extra_secrets)
+        if sanitized_val is not None:
+            safe[key] = sanitized_val
+    return safe
+
+
+def sanitize_metric_labels(labels: dict[str, str] | None) -> dict[str, str]:
+    """Enforce strict low-cardinality bounded labels on all Prometheus/OTLP metrics."""
+    if not labels:
+        return {}
+    safe: dict[str, str] = {}
+    for raw_key, raw_val in labels.items():
+        key = str(raw_key).strip()
+        if key not in ALLOWED_METRIC_LABEL_KEYS or is_sensitive_key(key):
+            continue
+        val = str(raw_val).strip()
+        if not val or "://" in val.lower() or not _SAFE_TOKEN_RE.match(val):
+            continue
+        if key == "research_mode" and val in {"demo", "live"}:
+            safe[key] = val
+        elif key == "workflow_stage":
+            safe[key] = val if val in _ALLOWED_STAGES else "other"
+        elif key == "workflow_status":
+            safe[key] = val if val in _ALLOWED_STATUSES else "other"
+        elif key == "surface" and val in {"ui", "cli", "api"}:
+            safe[key] = val
+        elif key == "error_type":
+            safe[key] = val[:48]
+    return safe
 
 
 @dataclass(frozen=True)
@@ -114,13 +264,8 @@ class InMemoryTelemetryStore:
     ) -> RecordedSpanView:
         """Sanitize and store a completed OpenTelemetry ReadableSpan."""
         with self._rw_lock:
-            safe_attrs: dict[str, Any] = {}
-            if span.attributes:
-                for key, val in span.attributes.items():
-                    key_str = str(key)
-                    if is_sensitive_key(key_str):
-                        continue
-                    safe_attrs[key_str] = sanitize_telemetry_value(val, extra_secrets)
+            raw_attrs = dict(span.attributes) if span.attributes else {}
+            safe_attrs = sanitize_span_attributes(raw_attrs, extra_secrets)
 
             trace_hex = f"{span.context.trace_id:032x}" if span.context else "0" * 32
             span_hex = f"{span.context.span_id:016x}" if span.context else "0" * 16
@@ -145,14 +290,8 @@ class InMemoryTelemetryStore:
                 if span.status.description
                 else None
             )
-
-            error_msg: str | None = None
-            for event in span.events or ():
-                if event.name == "exception" and event.attributes:
-                    raw_msg = event.attributes.get("exception.message")
-                    if raw_msg:
-                        error_msg = redact_secrets(str(raw_msg), extra_secrets)
-                        break
+            error_type = safe_attrs.get("error.type")
+            error_msg = str(error_type) if error_type else status_desc
 
             view = RecordedSpanView(
                 name=span.name,
@@ -214,17 +353,352 @@ class _StoreSpanProcessor(SpanProcessor):
         return True
 
 
-def init_telemetry(max_runs: int = 50) -> InMemoryTelemetryStore:
-    """Initialize OpenTelemetry TracerProvider with in-memory span capture."""
-    global _initialized
+class AgricultureMetricsRecorder:
+    """Thread-safe OpenTelemetry metrics recorder (counters, histograms, and gauges)."""
+
+    def __init__(self, meter: metrics.Meter) -> None:
+        self._lock = threading.RLock()
+        # Keyed by (research_mode, surface) -> latest run snapshot counts
+        self._latest_funnel: dict[tuple[str, str], dict[str, int]] = {}
+
+        # Counters
+        self.workflow_runs_total = meter.create_counter(
+            name="agriculture_research_workflow_runs_total",
+            unit="1",
+            description="Total crop research workflow executions started.",
+        )
+        self.workflow_success_total = meter.create_counter(
+            name="agriculture_research_workflow_success_total",
+            unit="1",
+            description="Total crop research workflow executions completed successfully.",
+        )
+        self.workflow_failures_total = meter.create_counter(
+            name="agriculture_research_workflow_failures_total",
+            unit="1",
+            description="Total crop research workflow executions that failed.",
+        )
+        self.stage_failures_total = meter.create_counter(
+            name="agriculture_research_stage_failures_total",
+            unit="1",
+            description="Total stage-level errors or degraded executions.",
+        )
+        self.claims_total = meter.create_counter(
+            name="agriculture_research_claims_total",
+            unit="1",
+            description="Total candidate claims evaluated by the deterministic verifier.",
+        )
+        self.claims_supported = meter.create_counter(
+            name="agriculture_research_claims_supported",
+            unit="1",
+            description="Total claims verified as SUPPORTED.",
+        )
+        self.claims_partially_supported = meter.create_counter(
+            name="agriculture_research_claims_partially_supported",
+            unit="1",
+            description="Total claims verified as PARTIALLY_SUPPORTED.",
+        )
+        self.claims_conflicting = meter.create_counter(
+            name="agriculture_research_claims_conflicting",
+            unit="1",
+            description="Total claims verified as CONFLICTING.",
+        )
+        self.claims_unknown = meter.create_counter(
+            name="agriculture_research_claims_unknown",
+            unit="1",
+            description="Total claims verified as UNKNOWN.",
+        )
+        self.unsupported_claims_suppressed = meter.create_counter(
+            name="agriculture_research_unsupported_claims_suppressed",
+            unit="1",
+            description="Total claims suppressed from established findings.",
+        )
+        self.grounding_failures_total = meter.create_counter(
+            name="agriculture_research_grounding_failures_total",
+            unit="1",
+            description=(
+                "Total Google Search grounding retrieval failures or empty-source responses."
+            ),
+        )
+
+        # Histograms
+        self.workflow_duration_seconds: Histogram = meter.create_histogram(
+            name="agriculture_research_workflow_duration_seconds",
+            unit="s",
+            description="End-to-end duration of crop research workflow runs in seconds.",
+        )
+        self.stage_duration_seconds: Histogram = meter.create_histogram(
+            name="agriculture_research_stage_duration_seconds",
+            unit="s",
+            description="Duration of individual crop research workflow stages in seconds.",
+        )
+
+        # Observable Gauges (latest run funnel values per mode & surface)
+        meter.create_observable_gauge(
+            name="agriculture_research_questions_generated",
+            callbacks=[self._observe_field("questions")],
+            unit="1",
+            description="Number of research questions generated in the latest workflow run.",
+        )
+        meter.create_observable_gauge(
+            name="agriculture_research_queries_generated",
+            callbacks=[self._observe_field("queries")],
+            unit="1",
+            description="Number of search queries generated in the latest workflow run.",
+        )
+        meter.create_observable_gauge(
+            name="agriculture_research_sources_retrieved",
+            callbacks=[self._observe_field("sources_retrieved")],
+            unit="1",
+            description=(
+                "Raw source hits retrieved prior to deduplication in the latest workflow run."
+            ),
+        )
+        meter.create_observable_gauge(
+            name="agriculture_research_sources_deduplicated",
+            callbacks=[self._observe_field("sources_deduplicated")],
+            unit="1",
+            description="Unique normalized sources after deduplication in the latest workflow run.",
+        )
+        meter.create_observable_gauge(
+            name="agriculture_research_evidence_items",
+            callbacks=[self._observe_field("evidence_items")],
+            unit="1",
+            description="Normalized evidence items collected in the latest workflow run.",
+        )
+
+    def _observe_field(self, field_key: str) -> Any:
+        def _callback(_options: CallbackOptions) -> Iterable[Observation]:
+            with self._lock:
+                snapshot = dict(self._latest_funnel)
+            for (mode, surface), values in snapshot.items():
+                if field_key in values:
+                    yield Observation(
+                        value=values[field_key],
+                        attributes=sanitize_metric_labels(
+                            {"research_mode": mode, "surface": surface}
+                        ),
+                    )
+
+        return _callback
+
+    def record_workflow_start(self, *, mode: str, surface: str = "api") -> None:
+        labels = sanitize_metric_labels({"research_mode": mode, "surface": surface})
+        self.workflow_runs_total.add(1, attributes=labels)
+
+    def record_workflow_success(
+        self,
+        *,
+        mode: str,
+        status: str,
+        duration_seconds: float,
+        surface: str = "api",
+    ) -> None:
+        base_labels = sanitize_metric_labels(
+            {
+                "research_mode": mode,
+                "workflow_status": status,
+                "surface": surface,
+            }
+        )
+        self.workflow_success_total.add(1, attributes=base_labels)
+        self.workflow_duration_seconds.record(max(0.0, duration_seconds), attributes=base_labels)
+
+    def record_workflow_failure(
+        self,
+        *,
+        mode: str,
+        error_type: str,
+        duration_seconds: float,
+        surface: str = "api",
+    ) -> None:
+        fail_labels = sanitize_metric_labels(
+            {
+                "research_mode": mode,
+                "error_type": error_type,
+                "surface": surface,
+            }
+        )
+        dur_labels = sanitize_metric_labels(
+            {
+                "research_mode": mode,
+                "workflow_status": "error",
+                "surface": surface,
+            }
+        )
+        self.workflow_failures_total.add(1, attributes=fail_labels)
+        self.workflow_duration_seconds.record(max(0.0, duration_seconds), attributes=dur_labels)
+
+    def record_stage_completion(
+        self,
+        *,
+        mode: str,
+        stage: str,
+        status: str,
+        duration_seconds: float,
+        surface: str = "api",
+    ) -> None:
+        labels = sanitize_metric_labels(
+            {
+                "research_mode": mode,
+                "workflow_stage": stage,
+                "workflow_status": status,
+                "surface": surface,
+            }
+        )
+        self.stage_duration_seconds.record(max(0.0, duration_seconds), attributes=labels)
+        if status in {"failed", "error", "degraded"}:
+            self.stage_failures_total.add(1, attributes=labels)
+
+    def record_grounding_failure(
+        self,
+        *,
+        mode: str,
+        error_type: str,
+        surface: str = "api",
+    ) -> None:
+        labels = sanitize_metric_labels(
+            {
+                "research_mode": mode,
+                "error_type": error_type,
+                "surface": surface,
+            }
+        )
+        self.grounding_failures_total.add(1, attributes=labels)
+
+    def record_funnel_and_claims(
+        self,
+        *,
+        mode: str,
+        surface: str = "api",
+        questions_count: int,
+        queries_count: int,
+        raw_sources_count: int,
+        deduplicated_sources_count: int,
+        evidence_items_count: int,
+        claims_total_count: int,
+        supported_count: int,
+        partially_supported_count: int,
+        conflicting_count: int,
+        unknown_count: int,
+        suppressed_count: int,
+    ) -> None:
+        safe = sanitize_metric_labels({"research_mode": mode, "surface": surface})
+        safe_mode = safe.get("research_mode", "demo")
+        safe_surface = safe.get("surface", "api")
+
+        with self._lock:
+            self._latest_funnel[(safe_mode, safe_surface)] = {
+                "questions": max(0, questions_count),
+                "queries": max(0, queries_count),
+                "sources_retrieved": max(0, raw_sources_count),
+                "sources_deduplicated": max(0, deduplicated_sources_count),
+                "evidence_items": max(0, evidence_items_count),
+            }
+
+        if claims_total_count > 0:
+            self.claims_total.add(claims_total_count, attributes=safe)
+        if supported_count > 0:
+            self.claims_supported.add(supported_count, attributes=safe)
+        if partially_supported_count > 0:
+            self.claims_partially_supported.add(partially_supported_count, attributes=safe)
+        if conflicting_count > 0:
+            self.claims_conflicting.add(conflicting_count, attributes=safe)
+        if unknown_count > 0:
+            self.claims_unknown.add(unknown_count, attributes=safe)
+        if suppressed_count > 0:
+            self.unsupported_claims_suppressed.add(suppressed_count, attributes=safe)
+
+
+def _build_histogram_views() -> list[View]:
+    aggregation = ExplicitBucketHistogramAggregation(boundaries=LATENCY_HISTOGRAM_BUCKETS)
+    return [
+        View(
+            instrument_name="agriculture_research_workflow_duration_seconds",
+            aggregation=aggregation,
+        ),
+        View(
+            instrument_name="agriculture_research_stage_duration_seconds",
+            aggregation=aggregation,
+        ),
+    ]
+
+
+def init_telemetry(
+    max_runs: int = 50,
+    settings: Settings | None = None,
+) -> InMemoryTelemetryStore:
+    """Initialize TracerProvider and MeterProvider with in-memory and optional OTLP export."""
+    global _initialized, _tracer_provider, _meter_provider
+    global _in_memory_metric_reader, _metrics_recorder, _active_otlp_endpoint
+
     store = InMemoryTelemetryStore.get_instance(max_runs=max_runs)
     with _init_lock:
         if not _initialized:
-            settings = get_settings()
-            resource = Resource.create({"service.name": settings.otel_service_name})
-            provider = TracerProvider(resource=resource)
-            provider.add_span_processor(_StoreSpanProcessor(store))
-            trace.set_tracer_provider(provider)
+            cfg = settings or get_settings()
+            resource = Resource.create(
+                {
+                    "service.name": cfg.otel_service_name,
+                    "service.version": cfg.otel_service_version,
+                    "deployment.environment": cfg.otel_deployment_environment,
+                }
+            )
+
+            tracer_provider = TracerProvider(resource=resource)
+            tracer_provider.add_span_processor(_StoreSpanProcessor(store))
+
+            metric_readers: list[MetricReader] = []
+            mem_reader = InMemoryMetricReader()
+            metric_readers.append(mem_reader)
+
+            otlp_base = normalize_otlp_http_base(cfg.otel_exporter_otlp_endpoint)
+            if otlp_base:
+                try:
+                    span_exporter = OTLPSpanExporter(
+                        endpoint=f"{otlp_base}/v1/traces",
+                        timeout=5.0,
+                    )
+                    tracer_provider.add_span_processor(
+                        BatchSpanProcessor(
+                            span_exporter,
+                            max_queue_size=2048,
+                            schedule_delay_millis=1000,
+                            export_timeout_millis=5000,
+                        )
+                    )
+                    metric_exporter = OTLPMetricExporter(
+                        endpoint=f"{otlp_base}/v1/metrics",
+                        timeout=5.0,
+                    )
+                    metric_readers.append(
+                        PeriodicExportingMetricReader(
+                            metric_exporter,
+                            export_interval_millis=5000,
+                            export_timeout_millis=5000,
+                        )
+                    )
+                    _active_otlp_endpoint = otlp_base
+                except Exception as exc:
+                    logger.warning(
+                        "OTLP exporter setup skipped; continuing with in-memory telemetry",
+                        extra={"structured_data": {"error_type": type(exc).__name__}},
+                    )
+
+            meter_provider = MeterProvider(
+                resource=resource,
+                metric_readers=metric_readers,
+                views=_build_histogram_views(),
+            )
+
+            # Set global providers when unconfigured; keep local references regardless
+            with contextlib.suppress(Exception):
+                trace.set_tracer_provider(tracer_provider)
+            with contextlib.suppress(Exception):
+                metrics.set_meter_provider(meter_provider)
+
+            _tracer_provider = tracer_provider
+            _meter_provider = meter_provider
+            _in_memory_metric_reader = mem_reader
+            _metrics_recorder = AgricultureMetricsRecorder(meter_provider.get_meter(_METER_NAME))
             _initialized = True
     return store
 
@@ -232,7 +706,60 @@ def init_telemetry(max_runs: int = 50) -> InMemoryTelemetryStore:
 def get_tracer(name: str = _TRACER_NAME) -> Tracer:
     """Return initialized OpenTelemetry Tracer."""
     init_telemetry()
-    return trace.get_tracer(name)
+    assert _tracer_provider is not None
+    return _tracer_provider.get_tracer(name)
+
+
+def get_metrics_recorder() -> AgricultureMetricsRecorder:
+    """Return initialized OpenTelemetry AgricultureMetricsRecorder."""
+    init_telemetry()
+    assert _metrics_recorder is not None
+    return _metrics_recorder
+
+
+def get_in_memory_metrics_data() -> Any:
+    """Collect current OpenTelemetry MetricsData snapshot from InMemoryMetricReader."""
+    init_telemetry()
+    if _in_memory_metric_reader is None:
+        return None
+    return _in_memory_metric_reader.get_metrics_data()
+
+
+def get_active_otlp_endpoint() -> str | None:
+    """Return the normalized OTLP HTTP base endpoint if active, else None."""
+    return _active_otlp_endpoint
+
+
+def flush_telemetry(timeout_millis: int = 5000) -> None:
+    """Flush pending OpenTelemetry spans and metrics to configured processors/readers."""
+    if _tracer_provider is not None:
+        with contextlib.suppress(Exception):
+            _tracer_provider.force_flush(timeout_millis=timeout_millis)
+    if _meter_provider is not None:
+        with contextlib.suppress(Exception):
+            _meter_provider.force_flush(timeout_millis=timeout_millis)
+
+
+def reset_telemetry_for_tests(settings: Settings | None = None) -> InMemoryTelemetryStore:
+    """Shut down and re-initialize providers cleanly inside automated tests."""
+    global _initialized, _tracer_provider, _meter_provider
+    global _in_memory_metric_reader, _metrics_recorder, _active_otlp_endpoint
+    with _init_lock:
+        if _tracer_provider is not None:
+            with contextlib.suppress(Exception):
+                _tracer_provider.shutdown()
+        if _meter_provider is not None:
+            with contextlib.suppress(Exception):
+                _meter_provider.shutdown()
+        _initialized = False
+        _tracer_provider = None
+        _meter_provider = None
+        _in_memory_metric_reader = None
+        _metrics_recorder = None
+        _active_otlp_endpoint = None
+    store = InMemoryTelemetryStore.get_instance()
+    store.clear()
+    return init_telemetry(settings=settings)
 
 
 @contextlib.contextmanager
@@ -242,19 +769,18 @@ def workflow_span(
     run_id: str | None = None,
     attributes: dict[str, Any] | None = None,
 ) -> Generator[Span, None, None]:
-    """Execute a workflow block inside a sanitized OpenTelemetry span."""
+    """Execute a workflow block inside a strictly bounded, secret-safe OpenTelemetry span."""
     tracer = get_tracer()
     settings = get_settings()
     key = settings.resolved_api_key()
     secrets = (key,) if key else ()
 
-    safe_attrs: dict[str, Any] = {}
+    raw_attrs: dict[str, Any] = {}
     if run_id:
-        safe_attrs["workflow.run_id"] = run_id
+        raw_attrs["workflow.run_id"] = run_id
     if attributes:
-        for attr_key, attr_val in attributes.items():
-            if not is_sensitive_key(attr_key):
-                safe_attrs[attr_key] = sanitize_telemetry_value(attr_val, secrets)
+        raw_attrs.update(attributes)
+    safe_attrs = sanitize_span_attributes(raw_attrs, secrets)
 
     t0 = time.perf_counter()
     with tracer.start_as_current_span(name, attributes=safe_attrs) as span:
@@ -263,12 +789,16 @@ def workflow_span(
             if span.is_recording():
                 elapsed_ms = round(max(0.0, (time.perf_counter() - t0) * 1000.0), 2)
                 span.set_attribute("workflow.duration_ms", elapsed_ms)
+                if "workflow.status" not in safe_attrs:
+                    span.set_attribute("workflow.status", "ok")
                 span.set_status(StatusCode.OK)
         except Exception as exc:
             if span.is_recording():
                 elapsed_ms = round(max(0.0, (time.perf_counter() - t0) * 1000.0), 2)
+                err_type = type(exc).__name__
                 span.set_attribute("workflow.duration_ms", elapsed_ms)
-                safe_msg = redact_secrets(str(exc), secrets)
-                span.set_status(StatusCode.ERROR, description=safe_msg)
-                span.record_exception(exc, attributes={"exception.message": safe_msg})
+                span.set_attribute("workflow.status", "error")
+                span.set_attribute("error.type", err_type)
+                # Never attach raw exception message/stacktrace to exported span attributes
+                span.set_status(StatusCode.ERROR, description=err_type)
             raise

@@ -21,7 +21,11 @@ from agriculture_research.models import (
     WorkflowStep,
     WorkflowTrace,
 )
-from agriculture_research.telemetry import InMemoryTelemetryStore, init_telemetry
+from agriculture_research.telemetry import (
+    InMemoryTelemetryStore,
+    get_active_otlp_endpoint,
+    init_telemetry,
+)
 
 STATUS_BADGES: dict[VerificationStatus, str] = {
     VerificationStatus.SUPPORTED: "✅ SUPPORTED",
@@ -280,6 +284,13 @@ def _render_response(response: GroundedResearchResponse) -> None:
         f"Total: {response.trace.total_duration_ms:.1f} ms)",
         expanded=False,
     ):
+        if get_active_otlp_endpoint():
+            gf_base = get_settings().grafana_url.rstrip("/")
+            st.caption(
+                f"📡 OTLP export active (`{get_active_otlp_endpoint()}`) · "
+                f"[Open Grafana Overview Dashboard]({gf_base}/d/agriculture-research-overview) · "
+                f"[Explore Trace `{response.trace.trace_id or ''}` in Tempo]({gf_base}/explore)"
+            )
         step_rows = [
             {
                 "step": s.label,
@@ -311,9 +322,9 @@ def _render_response(response: GroundedResearchResponse) -> None:
 
 def render_app() -> None:
     """Render the Streamlit Crop Research Journey application."""
-    init_telemetry()
+    settings = get_settings().model_copy(update={"agri_execution_surface": "ui"})
+    init_telemetry(settings=settings)
     _init_session_defaults()
-    settings = get_settings()
 
     st.set_page_config(
         page_title="Gemini Agriculture Research Assistant",

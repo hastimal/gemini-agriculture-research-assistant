@@ -20,6 +20,7 @@ from agriculture_research.models import (
     ResearchQuestion,
     SearchQuery,
 )
+from agriculture_research.telemetry import workflow_span
 
 TRUSTED_AGRI_DOMAINS: tuple[str, ...] = (
     "ars.usda.gov",
@@ -731,11 +732,20 @@ class GeminiPlannerBackend:
             temperature=0.1,
         )
 
-        response = await client.aio.models.generate_content(
-            model=self._settings.gemini_model,
-            contents=prompt,
-            config=config,
-        )
+        with workflow_span(
+            "agriculture_research.gemini.generate",
+            attributes={
+                "workflow.stage": "gemini_call",
+                "gen_ai.operation": "plan",
+                "gen_ai.request.model": self._settings.gemini_model,
+                "research.mode": "live",
+            },
+        ):
+            response = await client.aio.models.generate_content(
+                model=self._settings.gemini_model,
+                contents=prompt,
+                config=config,
+            )
 
         parsed: _GeminiPlanSchema | None = None
         if hasattr(response, "parsed") and isinstance(response.parsed, _GeminiPlanSchema):

@@ -1,4 +1,4 @@
-.PHONY: help install sync format lint typecheck test coverage demo app build docker-build docker-run clean check
+.PHONY: help install sync format format-fix lint typecheck test demo demo-live app build docker-build docker-run obs-demo obs-live obs-stop obs-smoke obs-clean check clean
 
 PYTHON ?= 3.12
 UV ?= uv
@@ -39,10 +39,25 @@ build: ## Build wheel and source distributions
 	$(UV) build
 
 docker-build: ## Build production Docker image
-	docker build -t gemini-agriculture-research-assistant:v0.1.0 .
+	docker build -t gemini-agriculture-research-assistant:v0.2.0 .
 
-docker-run: ## Run Docker container locally on port 8080 in demo/auto mode
-	docker run --rm -p 8080:8080 --env-file .env.example gemini-agriculture-research-assistant:v0.1.0
+docker-run: ## Run Docker container locally on port 8501 in demo mode
+	docker run --rm -p 8501:8080 -e AGRI_RESEARCH_MODE=demo gemini-agriculture-research-assistant:v0.2.0
+
+obs-demo: ## Start complete Docker Compose observability stack in demo mode
+	./scripts/run_all.sh demo
+
+obs-live: ## Start complete Docker Compose observability stack in live mode
+	./scripts/run_all.sh live
+
+obs-stop: ## Stop Docker Compose observability stack (preserving volumes)
+	./scripts/run_all.sh stop
+
+obs-smoke: ## Run observability stack end-to-end smoke checks
+	./scripts/run_all.sh smoke
+
+obs-clean: ## Stop observability stack and delete local telemetry volumes
+	./scripts/run_all.sh clean
 
 check: format lint typecheck test build ## Run all local quality gates
 

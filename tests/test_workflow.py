@@ -231,7 +231,7 @@ def test_secret_redaction_in_strings_logs_and_telemetry() -> None:
                 "gemini_api_key": fake_secret,
                 "raw_prompt": "do not store prompt",
                 "target_url": f"https://fao.org/tomato?token={fake_secret}",
-                "safe_count": 3,
+                "research.question_count": 3,
             },
         ),
     ):
@@ -242,6 +242,7 @@ def test_secret_redaction_in_strings_logs_and_telemetry() -> None:
     sp = spans[0]
     assert "gemini_api_key" not in sp.attributes
     assert "raw_prompt" not in sp.attributes
-    assert sp.attributes["target_url"] == "https://fao.org/tomato"
-    assert sp.attributes["safe_count"] == 3
+    assert "target_url" not in sp.attributes
+    assert sp.attributes["research.question_count"] == 3
+    assert sp.attributes["error.type"] == "RuntimeError"
     assert sp.error_message is not None and fake_secret not in sp.error_message

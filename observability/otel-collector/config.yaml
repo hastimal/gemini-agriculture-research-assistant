@@ -1,0 +1,85 @@
+# OpenTelemetry Collector Contrib configuration for Gemini Agriculture Research Assistant
+# Receives OTLP traces & metrics on gRPC (4317) and HTTP (4318), strips sensitive attributes
+# as defense-in-depth, exports traces to Tempo, and exposes application metrics for Prometheus.
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+  zpages:
+    endpoint: 0.0.0.0:55679
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 256
+    spike_limit_mib: 64
+
+  attributes/sanitize:
+    actions:
+      - key: api_key
+        action: delete
+      - key: gemini_api_key
+        action: delete
+      - key: google_api_key
+        action: delete
+      - key: authorization
+        action: delete
+      - key: prompt
+        action: delete
+      - key: raw_prompt
+        action: delete
+      - key: user_question
+        action: delete
+      - key: answer_text
+        action: delete
+      - key: source_excerpt
+        action: delete
+      - key: url.full
+        action: delete
+      - key: http.url
+        action: delete
+      - key: exception.message
+        action: delete
+      - key: exception.stacktrace
+        action: delete
+
+  batch:
+    send_batch_size: 512
+    timeout: 2s
+
+exporters:
+  otlp/tempo:
+    endpoint: tempo:4317
+    tls:
+      insecure: true
+
+  prometheus:
+    endpoint: 0.0.0.0:8889
+    add_metric_suffixes: false
+    metric_expiration: 60m
+    enable_open_metrics: true
+
+service:
+  extensions: [health_check, zpages]
+  telemetry:
+    logs:
+      level: warn
+    metrics:
+      level: basic
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, attributes/sanitize, batch]
+      exporters: [otlp/tempo]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [prometheus]

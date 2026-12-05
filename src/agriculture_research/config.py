@@ -37,7 +37,23 @@ _SENSITIVE_FIELD_NAMES: tuple[str, ...] = (
     "bearer",
     "prompt",
     "raw_prompt",
+    "user_prompt",
     "system_instruction",
+    "question_text",
+    "raw_question",
+    "user_question",
+    "answer_text",
+    "raw_answer",
+    "source_excerpt",
+    "direct_snippet",
+    "snippet",
+    "excerpt",
+    "url",
+    "uri",
+    "personal",
+    "email",
+    "exception.message",
+    "exception.stacktrace",
 )
 
 
@@ -57,7 +73,7 @@ def redact_secrets(text: str, extra_secrets: tuple[str, ...] = ()) -> str:
 
 
 def is_sensitive_key(key: str) -> bool:
-    """Return True when a dictionary/attribute key indicates sensitive or prompt data."""
+    """Return True when a dictionary/attribute key indicates sensitive, URL, or prompt data."""
     lowered = key.lower()
     return any(marker in lowered for marker in _SENSITIVE_FIELD_NAMES)
 
@@ -116,14 +132,30 @@ class Settings(BaseSettings):
         le=8,
         alias="AGRI_MAX_RESEARCH_QUESTIONS",
     )
+    agri_execution_surface: Literal["ui", "cli", "api"] = Field(
+        default="api",
+        alias="AGRI_EXECUTION_SURFACE",
+    )
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
     otel_service_name: str = Field(
         default="gemini-agriculture-research-assistant",
         alias="OTEL_SERVICE_NAME",
     )
+    otel_service_version: str = Field(
+        default="0.2.0",
+        alias="OTEL_SERVICE_VERSION",
+    )
+    otel_deployment_environment: str = Field(
+        default="local",
+        alias="OTEL_DEPLOYMENT_ENVIRONMENT",
+    )
     otel_exporter_otlp_endpoint: str | None = Field(
         default=None,
         alias="OTEL_EXPORTER_OTLP_ENDPOINT",
+    )
+    grafana_url: str = Field(
+        default="http://localhost:3000",
+        alias="GRAFANA_URL",
     )
 
     @field_validator(
@@ -131,6 +163,8 @@ class Settings(BaseSettings):
         "gemini_fallback_model",
         "log_level",
         "otel_service_name",
+        "otel_service_version",
+        "otel_deployment_environment",
         "otel_exporter_otlp_endpoint",
         mode="before",
     )
@@ -150,16 +184,16 @@ class Settings(BaseSettings):
     def _clean_secret(cls, value: Any) -> Any:
         if value is None:
             return None
-        if isinstance(value, SecretStr):
-            raw = value.get_secret_value().strip()
-        else:
-            raw = str(value).strip()
+        raw = (
+            value.get_secret_value().strip() if isinstance(value, SecretStr) else str(value).strip()
+        )
         if (raw.startswith('"') and raw.endswith('"')) or (
             raw.startswith("'") and raw.endswith("'")
         ):
             raw = raw[1:-1].strip()
         placeholders = {
             "",
+            "xxx",
             "your_api_key_here",
             "your_gemini_api_key_here",
             "changeme",
@@ -180,6 +214,14 @@ class Settings(BaseSettings):
                 f"Invalid AGRI_RESEARCH_MODE '{value}'. Expected one of: auto, demo, live."
             )
         return normalized
+
+    @field_validator("agri_execution_surface", mode="before")
+    @classmethod
+    def _normalize_surface(cls, value: Any) -> str:
+        if value is None:
+            return "api"
+        normalized = str(value).strip().lower()
+        return normalized if normalized in {"ui", "cli", "api"} else "api"
 
     def resolved_api_key(self) -> str | None:
         """Return the configured Gemini/Google API key string, or None if unavailable."""

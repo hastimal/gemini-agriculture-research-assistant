@@ -27,6 +27,7 @@ from agriculture_research.models import (
     VerificationStatus,
     WorkflowTrace,
 )
+from agriculture_research.telemetry import workflow_span
 
 RESPONSIBLE_USE_NOTICE = (
     "Responsible-Use Notice: This system is an educational and decision-support agricultural "
@@ -137,11 +138,20 @@ class GeminiAnswerSynthesisBackend:
             temperature=0.1,
         )
 
-        response = await client.aio.models.generate_content(
-            model=self._settings.gemini_model,
-            contents=prompt,
-            config=config,
-        )
+        with workflow_span(
+            "agriculture_research.gemini.generate",
+            attributes={
+                "workflow.stage": "gemini_call",
+                "gen_ai.operation": "synthesize",
+                "gen_ai.request.model": self._settings.gemini_model,
+                "research.mode": "live",
+            },
+        ):
+            response = await client.aio.models.generate_content(
+                model=self._settings.gemini_model,
+                contents=prompt,
+                config=config,
+            )
         parsed: _GeminiNarrativeSchema | None = None
         if hasattr(response, "parsed") and isinstance(response.parsed, _GeminiNarrativeSchema):
             parsed = response.parsed

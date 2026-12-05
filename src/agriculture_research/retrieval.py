@@ -19,6 +19,7 @@ from agriculture_research.models import (
     SourceRecord,
     SourceType,
 )
+from agriculture_research.telemetry import get_metrics_recorder, workflow_span
 
 logger = logging.getLogger("agriculture_research.retrieval")
 
@@ -502,15 +503,29 @@ class GeminiSearchRetrievalBackend:
 
         for model_name in models_to_try:
             try:
-                response = await client.aio.models.generate_content(
-                    model=model_name,
-                    contents=prompt,
-                    config=config,
-                )
+                with workflow_span(
+                    "agriculture_research.google_search_grounding",
+                    attributes={
+                        "workflow.stage": "google_search_grounding",
+                        "gen_ai.operation": "google_search_grounding",
+                        "gen_ai.request.model": model_name,
+                        "research.mode": "live",
+                    },
+                ):
+                    response = await client.aio.models.generate_content(
+                        model=model_name,
+                        contents=prompt,
+                        config=config,
+                    )
                 last_exc = None
                 break
             except Exception as exc:
                 last_exc = exc
+                get_metrics_recorder().record_grounding_failure(
+                    mode="live",
+                    error_type=type(exc).__name__,
+                    surface=self._settings.agri_execution_surface,
+                )
                 logger.warning(
                     "Grounded search model attempt failed",
                     extra={
@@ -542,6 +557,11 @@ class GeminiSearchRetrievalBackend:
         )
 
         if not sources:
+            get_metrics_recorder().record_grounding_failure(
+                mode="live",
+                error_type="EmptyGroundingSources",
+                surface=self._settings.agri_execution_surface,
+            )
             return QueryRetrievalOutcome(
                 query=query,
                 executed_web_queries=executed_queries,

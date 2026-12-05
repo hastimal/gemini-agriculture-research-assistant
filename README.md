@@ -5,13 +5,76 @@
 [![CI](https://github.com/hastimal/gemini-agriculture-research-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/hastimal/gemini-agriculture-research-assistant/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB.svg)](pyproject.toml)
+[![Release: v0.2.0](https://img.shields.io/badge/release-v0.2.0-2d6a4f.svg)](https://github.com/hastimal/gemini-agriculture-research-assistant/releases)
 
-An open-source, evidence-grounded crop research assistant built with **Gemini**, **Google ADK**, **Google Search Grounding**, **OpenTelemetry**, and **Streamlit**. Designed for developers, agricultural researchers, Cooperative Extension professionals, educators, and students learning how to build responsible, inspectable AI research workflows.
+An open-source, evidence-grounded crop research assistant built with **Gemini**, **Google ADK**, **Google Search Grounding**, **OpenTelemetry**, **Prometheus**, **Grafana**, **Tempo**, and **Streamlit**. Designed for developers, agricultural researchers, Cooperative Extension professionals, educators, and students learning how to build responsible, observable AI research workflows.
 
 > [!IMPORTANT]
 > **Research Assistant — Not an Autonomous Agronomist:** This application helps users investigate agricultural research literature while keeping consequential field decisions under human control. It never guarantees agricultural outcomes, never replaces field inspection or local Cooperative Extension advice, and deterministically blocks unsupported pesticide, fertilizer, chemical dosage, or site-blind irrigation schedule instructions.
 
 ![Architecture Overview](assets/crop-research-architecture.svg)
+
+---
+
+## Run the Complete Observability Stack
+
+Start the entire 5-service environment (**Crop Research Assistant + OpenTelemetry Collector + Tempo + Prometheus + Grafana**) with a single command—**no Gemini API key required** for Demo Mode:
+
+```bash
+chmod +x scripts/run_all.sh
+./scripts/run_all.sh demo
+```
+
+Running `./scripts/run_all.sh` with no arguments safely defaults to `demo` mode, builds the application image, waits for every container health check, executes an automated end-to-end smoke run so dashboards and traces are populated immediately, and prints all local endpoints.
+
+### Local Service Endpoints
+
+| Service | Local URL / Endpoint | Host Port | Purpose |
+| :--- | :--- | :---: | :--- |
+| **Crop Research Assistant** | http://localhost:8501 | `8501` | Interactive Streamlit *Crop Research Journey* UI (non-root container) |
+| **Grafana** | http://localhost:3000 | `3000` | Pre-provisioned **Agriculture Research Assistant — Overview** dashboard & Tempo trace explorer |
+| **Prometheus** | http://localhost:9090 | `9090` | Scrapes Collector metrics (`5s` interval) with 7-day / 1 GB bounded local retention |
+| **Grafana Tempo** | http://localhost:3200 | `3200` | Distributed trace backend storing nested workflow, stage, ADK, and Gemini spans |
+| **OTel Collector (gRPC)** | `localhost:4317` | `4317` | OpenTelemetry Collector Contrib OTLP gRPC receiver |
+| **OTel Collector (HTTP)** | `localhost:4318` | `4318` | OpenTelemetry Collector Contrib OTLP HTTP receiver (used by the app) |
+
+### Stack Lifecycle Commands
+
+```bash
+./scripts/run_all.sh              # Safe default: start full stack in offline Demo Mode
+./scripts/run_all.sh demo         # Start full stack in deterministic Demo Mode
+./scripts/run_all.sh live         # Start full stack in Live Gemini Mode (reads GEMINI_API_KEY from env or .env)
+./scripts/run_all.sh status       # Show container health states and print service URLs
+./scripts/run_all.sh logs         # Tail logs across all services (or './scripts/run_all.sh logs grafana')
+./scripts/run_all.sh smoke        # Verify health checks, Grafana provisioning, Tempo traces, and Prometheus metrics
+./scripts/run_all.sh restart demo # Cleanly restart stack in 'demo' or 'live' mode
+./scripts/run_all.sh stop         # Stop containers while preserving observability data volumes
+./scripts/run_all.sh clean        # Stop containers AND delete local observability volumes (tempo, prometheus, grafana)
+```
+
+### Observability Architecture
+
+```mermaid
+flowchart LR
+    UI["Crop Research Assistant<br/>Streamlit + ADK (:8501)"] -->|"OTLP Traces & Metrics<br/>HTTP (:4318)"| OTEL["OpenTelemetry Collector<br/>memory_limiter · sanitize · batch"]
+    OTEL -->|"OTLP gRPC"| TEMPO["Grafana Tempo<br/>Trace Store (:3200)"]
+    OTEL -->|"Prometheus Exporter (:8889)"| PROM["Prometheus<br/>Metrics TSDB (:9090)"]
+    PROM --> GRAF["Grafana (:3000)<br/>Dashboard UID: agriculture-research-overview"]
+    TEMPO --> GRAF
+```
+
+### Grafana, Prometheus & Tempo Quick Guide
+
+- **Grafana Access:** Open http://localhost:3000 — anonymous local `Viewer` access is enabled automatically with zero setup required (local admin credentials if editing panels: `admin` / `admin`).
+- **Provisioned Dashboard:** **Agriculture Research Assistant — Overview** (UID: `agriculture-research-overview`), automatically set as the Grafana home dashboard. Includes 16 panels covering total runs, success rate, failed workflows, p50/p95/p99 workflow latency, per-stage p95 latency, stage failures, questions/queries/sources/deduplicated-sources/evidence gauges, claims by verification status, suppressed unsupported claims, grounding failures, recent workflow activity, and one-click links to Tempo.
+- **Prometheus Queries (http://localhost:9090):**
+  - `sum by (research_mode, surface) (agriculture_research_workflow_runs_total)`
+  - `histogram_quantile(0.95, sum by (le, workflow_stage) (agriculture_research_stage_duration_seconds_bucket))`
+  - `sum(agriculture_research_claims_supported)` / `sum(agriculture_research_unsupported_claims_suppressed)`
+- **Tempo Trace Exploration:** In Grafana, click **Explore** (select `Tempo`, UID `tempo`) or click **Explore Traces in Tempo** in the top-right of the Overview dashboard. Search with TraceQL `{resource.service.name="gemini-agriculture-research-assistant"}` to inspect nested spans across ADK orchestration, planning, retrieval, evidence aggregation, deterministic verification, and answer composition.
+- **Credential & Privacy Handling:** `./scripts/run_all.sh live` reads `GEMINI_API_KEY` from your shell environment or untracked `.env` file, fails early if missing or set to a placeholder, and never prints the key. Raw user questions, prompts, answers, API keys, source excerpts, crop/location strings, and full URLs are excluded from trace attributes and Prometheus labels.
+- **Volume Persistence & Reset:** Prometheus (`prometheus_data`), Tempo (`tempo_data`), and Grafana (`grafana_data`) persist across `./scripts/run_all.sh stop` and `restart`. Run `./scripts/run_all.sh clean` whenever you want a fresh reset.
+- **Docker Requirements & Troubleshooting:** Allocate at least **2 CPUs and 3 GB RAM** to Docker. If startup reports a port binding error on `8501`, `3000`, `9090`, `3200`, `4317`, or `4318`, inspect active listeners (`lsof -i :<port>`) and stop conflicting local services. See [docs/observability.md](docs/observability.md) for complete details.
 
 ---
 
@@ -23,23 +86,7 @@ Single-shot LLM responses frequently blend peer-reviewed findings with unverifie
 
 ---
 
-## 2. Project Scope
-
-- **In Scope (v0.1.0):**
-  - Context extraction distinguishing user-provided facts from inferred agronomic framing.
-  - Non-duplicative research sub-question decomposition and trusted-source query fan-out.
-  - Live retrieval via the official `google-genai` SDK + Google Search grounding, plus a zero-credential deterministic **Demo Mode**.
-  - Google ADK (`google-adk`) `LlmAgent`, `FunctionTool`, `Runner`, and `InMemorySessionService` integration.
-  - 7-tier agricultural source-authority classification and duplicate/mirror URL consolidation.
-  - Deterministic claim verification (`SUPPORTED`, `PARTIALLY_SUPPORTED`, `CONFLICTING`, `UNKNOWN`) and prescription safety filtering.
-  - Interactive Streamlit **Crop Research Journey** UI, CLI runner, and sanitized in-app OpenTelemetry execution traces.
-- **Out of Scope:**
-  - Autonomous farm control, chemical/fertilizer rate prescriptions, or site-blind watering schedules.
-  - Persistent databases or vector stores (v0.1.0 operates cleanly in memory with pluggable backend protocols).
-
----
-
-## 3. Primary Demonstration Scenario
+## 2. Primary Demonstration Scenario
 
 > *"What does current research say about irrigation strategies for drought-stressed tomatoes grown in clay soil, and what additional local information is needed before applying the findings?"*
 
@@ -47,7 +94,7 @@ Out of the box—with **zero API keys required**—running Demo Mode walks this 
 
 ---
 
-## 4. Architecture & End-to-End Research Workflow
+## 3. Research Pipeline & Component Responsibilities
 
 ```mermaid
 flowchart LR
@@ -61,145 +108,77 @@ flowchart LR
     M --> H["Human Agronomic<br/>Decision"]
 ```
 
-### Component Responsibilities
-
 1. **Research Planner ([planner.py](src/agriculture_research/planner.py)):** Extracts crop, variety, location, climate, soil type, growth stage, observed condition, management objective, timeframe, and constraints; separates `provided_facts` from `inferred_context`; generates deduplicated `ResearchQuestion` and `SearchQuery` items; identifies critical missing site measurements.
 2. **Evidence Researcher ([retrieval.py](src/agriculture_research/retrieval.py)):** Executes Google Search grounding via `google-genai` (`GEMINI_MODEL` with fallback to `GEMINI_FALLBACK_MODEL`), extracts `web_search_queries`, `grounding_chunks`, and `grounding_supports`, never fabricates URLs or metadata, and handles partial query failures gracefully.
 3. **Evidence Aggregator ([evidence.py](src/agriculture_research/evidence.py)):** Canonicalizes URLs, merges repeated URLs and print/PDF mirrors (`duplicate_count`), links `EvidenceItem`s to research questions and queries, and keeps `extracted_fact` separate from `model_interpretation`.
 4. **Evidence Verifier ([verifier.py](src/agriculture_research/verifier.py)):** Deterministically evaluates claim-to-source alignment, authority tier, publication recency, geographic and crop/stage applicability, conflicting evidence, and prescription safety rules.
 5. **Answer Composer ([answer.py](src/agriculture_research/answer.py)):** Builds citation-backed findings (`[SRC1]`), conflicting-evidence summaries, labeled model synthesis, missing-information checklists, next field questions, professional-consultation guidance, and responsible-use notices.
-6. **Workflow & ADK Orchestration ([workflow.py](src/agriculture_research/workflow.py), [adk/agent.py](src/agriculture_research/adk/agent.py)):** Coordinates the 7 stages with OpenTelemetry spans (`telemetry.py`) and exposes Google ADK `LlmAgent` + `FunctionTool` interfaces.
+6. **Workflow, ADK & Telemetry ([workflow.py](src/agriculture_research/workflow.py), [adk/agent.py](src/agriculture_research/adk/agent.py), [telemetry.py](src/agriculture_research/telemetry.py)):** Coordinates the 7 stages with OpenTelemetry traces/metrics and Google ADK `LlmAgent` + `FunctionTool` interfaces while preserving the in-app execution trace view.
 
-See [docs/architecture.md](docs/architecture.md) for deep-dive component details.
-
----
-
-## 5. Trusted-Source Policy
-
-Sources are prioritized and sorted in this order (full details in [docs/source-policy.md](docs/source-policy.md)):
-
-1. **USDA and USDA Agricultural Research Service (ARS) / NRCS** (`usda.gov`, `ars.usda.gov`, `nrcs.usda.gov`)
-2. **FAO** (`fao.org`)
-3. **State and national agricultural agencies** (`cdfa.ca.gov`, `fdacs.gov`, state `.gov` departments)
-4. **Land-grant universities and Cooperative Extension programs** (`ucanr.edu`, `ifas.ufl.edu`, `cornell.edu`, `purdue.edu`, `tamu.edu`, `.edu` extension sites)
-5. **NOAA and authoritative weather or climate agencies** (`noaa.gov`, `drought.gov`, `weather.gov`)
-6. **Peer-reviewed agricultural research** (*Agricultural Water Management*, *HortScience*, *Agronomy Journal*, etc.)
-7. **Reputable agricultural research institutions** (`cgiar.org`, `worldveg.org`, `wur.nl`, `csiro.au`)
-
-General unclassified web pages are assigned Tier 8 (`other_web`) and cannot establish `SUPPORTED` findings on their own.
+See [docs/architecture.md](docs/architecture.md) and [docs/observability.md](docs/observability.md) for deep-dive details.
 
 ---
 
-## 6. Deterministic Evidence-Status Definitions
+## 4. Trusted-Source Policy & Verification Statuses
+
+Sources are prioritized in this exact hierarchy (full details in [docs/source-policy.md](docs/source-policy.md)):
+1. **USDA and USDA Agricultural Research Service (ARS) / NRCS**
+2. **FAO**
+3. **State and national agricultural agencies**
+4. **Land-grant universities and Cooperative Extension programs**
+5. **NOAA and authoritative weather or climate agencies**
+6. **Peer-reviewed agricultural research**
+7. **Reputable agricultural research institutions**
 
 | Status | Meaning | Presentation Rule |
 | :--- | :--- | :--- |
-| `SUPPORTED` | Strong lexical/topical alignment with >=1 trusted Tier 1–7 source, matching crop/geography, recent/valid publication window, and zero contradicting evidence. | Included in **Key Source-Supported Findings** with inline `[SRCx]` citations. |
-| `PARTIALLY_SUPPORTED` | Backed by qualifying evidence, partial scope match, older literature, or general web sources requiring local verification. | Included only if backed by trusted Tier 1–7 crop-relevant evidence **with explicit caveat**; Tier-8-only claims are excluded from established findings. |
-| `CONFLICTING` | Authoritative sources report opposing outcomes or trade-offs (e.g., processing Brix gains vs. fresh-market yield loss under deficit irrigation). | Surfaced in **Conflicting Evidence & Trade-Offs** with both sides' `[SRCx]` citations; never presented as settled consensus. |
-| `UNKNOWN` | Insufficient/missing retrieved evidence, or a high-stakes dosage/chemical/rigid-schedule prescription lacking verified site-specific inputs. | **Suppressed** from established findings and listed transparently under Unknown/Suppressed Claims. |
+| `SUPPORTED` | Strong alignment with >=1 trusted Tier 1–7 source, matching crop/geography, and zero contradicting evidence. | Included in **Key Source-Supported Findings** with inline `[SRCx]` citations. |
+| `PARTIALLY_SUPPORTED` | Backed by qualifying evidence, partial scope match, older literature, or general web sources requiring local verification. | Included only if backed by trusted Tier 1–7 crop-relevant evidence **with explicit caveat**. |
+| `CONFLICTING` | Authoritative sources report opposing outcomes or trade-offs across market classes or stages. | Surfaced in **Conflicting Evidence & Trade-Offs** with both sides' `[SRCx]` citations. |
+| `UNKNOWN` | Insufficient retrieved evidence, or a high-stakes dosage/chemical/rigid-schedule prescription lacking verified local inputs. | **Suppressed** from established findings and listed under Unknown/Suppressed Claims. |
 
 ---
 
-## 7. Interface Preview & Reproducible Screenshots
+## 5. Running Standalone (Without the Docker Observability Stack)
 
-The **Streamlit Crop Research Journey** interface surfaces:
-- Example-question loader & editable crop/soil/stage/weather/constraint overrides
-- Live 7-step execution progress & expandable OpenTelemetry span viewer
-- Separated **Source-Supported Findings**, **Model-Generated Synthesis**, **Conflicting Evidence**, and **Missing Local Information**
-- Interactive **Evidence & Claim-Verification Table** and **Trusted Sources Consulted** cards
-
-To capture fresh local UI screenshots in Demo Mode (no API key needed), follow [assets/README.md](assets/README.md):
+You can also run the CLI and Streamlit app directly with Python and `uv` (in-app trace view works standalone in memory):
 
 ```bash
-uv run python scripts/run_app.py --port 8501 --headless
-# Open http://localhost:8501 at 1440x900 and click "Run Crop Research Journey"
-```
-
----
-
-## 8. Installation & Environment Configuration
-
-### Prerequisites
-- **Python 3.11+** (tested on Python 3.11 and 3.12)
-- **[uv](https://docs.astral.sh/uv/)** (recommended) or `pip`
-
-### Local Installation
-
-```bash
-git clone https://github.com/hastimal/gemini-agriculture-research-assistant.git
-cd gemini-agriculture-research-assistant
-
-# Install runtime and development dependencies
+# 1. Install dependencies
 uv sync --python 3.12 --extra dev
+
+# 2. Run offline CLI demonstration (no API key needed)
+uv run --no-sync python scripts/demo_research.py --mode demo
+
+# 3. Launch Streamlit UI locally on http://127.0.0.1:8501
+uv run --no-sync python scripts/run_app.py
+
+# 4. Run in Live Gemini Mode (requires GEMINI_API_KEY)
+export GEMINI_API_KEY="your-real-gemini-api-key"
+uv run --no-sync python scripts/demo_research.py --mode live
 ```
 
 ### Environment Variables
 
-Copy `.env.example` to `.env` if you want to configure Live Gemini Mode:
-
-```bash
-cp .env.example .env
-```
-
 | Variable | Default | Description |
 | :--- | :--- | :--- |
-| `GEMINI_API_KEY` | *(unset)* | Google Gemini API key. Required for `live` mode; leave unset for offline `demo` mode. |
+| `GEMINI_API_KEY` | *(unset)* | Google Gemini API key. Required for `live` mode; unused in `demo` mode. |
 | `GEMINI_MODEL` | `gemini-2.5-flash` | Primary Gemini model for planning, Google Search grounding, and synthesis. |
-| `GEMINI_FALLBACK_MODEL` | `gemini-2.5-flash-lite` | Secondary fallback model if the primary model encounters transient errors. |
-| `AGRI_RESEARCH_MODE` | `auto` | `auto` (uses `live` if `GEMINI_API_KEY` is set, else `demo`), `demo`, or `live`. |
-| `AGRI_MAX_RESEARCH_QUESTIONS` | `4` | Maximum decomposed sub-questions per research request (`1`–`8`). |
-| `LOG_LEVEL` | `INFO` | Structured JSON log verbosity (`DEBUG`, `INFO`, `WARNING`, `ERROR`). |
-| `OTEL_SERVICE_NAME` | `gemini-agriculture-research-assistant` | OpenTelemetry service resource name. |
+| `GEMINI_FALLBACK_MODEL` | `gemini-2.5-flash-lite` | Fallback Gemini model on transient primary-model errors. |
+| `AGRI_RESEARCH_MODE` | `auto` | `auto` (`live` if key present, else `demo`), `demo`, or `live`. |
+| `AGRI_MAX_RESEARCH_QUESTIONS` | `4` | Maximum decomposed sub-questions (`1`–`8`). |
+| `LOG_LEVEL` | `INFO` | Structured JSON log level (`DEBUG`, `INFO`, `WARNING`, `ERROR`). |
+| `OTEL_SERVICE_NAME` | `gemini-agriculture-research-assistant` | OpenTelemetry `service.name` resource attribute. |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | *(unset)* | Optional OTLP HTTP endpoint (e.g., `http://localhost:4318`). |
+| `GRAFANA_URL` | `http://localhost:3000` | Base Grafana URL linked in the UI trace expander when OTLP export is active. |
 
 ---
 
-## 9. Usage: Demo Mode, Live Mode, CLI & Streamlit
-
-### Offline Demo Mode (No API Key Required)
+## 6. Testing & Quality Gates
 
 ```bash
-# Run the primary tomato-in-clay drought scenario in the terminal
-uv run python scripts/demo_research.py --mode demo
-
-# Emit structured JSON output
-uv run python scripts/demo_research.py --mode demo --json
-```
-
-### Live Gemini + Google Search Grounding Mode
-
-```bash
-export GEMINI_API_KEY="your-real-gemini-api-key"
-export GEMINI_MODEL="gemini-2.5-flash"
-
-# Run CLI in live grounded mode with optional context overrides
-uv run python scripts/demo_research.py \
-  --mode live \
-  --crop tomato \
-  --soil-type "clay loam" \
-  --growth-stage "flowering" \
-  --location "Yolo County, California"
-```
-
-### Streamlit Crop Research Journey App
-
-```bash
-# Launch interactive web UI on http://127.0.0.1:8501
-uv run python scripts/run_app.py
-
-# Or via Makefile
-make app
-```
-
----
-
-## 10. Testing & Quality Gates
-
-The default test suite runs **100% offline** using deterministic fixtures, injected fake GenAI clients, and headless Streamlit `AppTest` checks—never making live network calls even if a local `.env` exists.
-
-```bash
-# Run pytest with line + branch coverage (>=85% enforced)
-uv run pytest --cov=agriculture_research --cov-report=term-missing
+# Run offline pytest suite with line + branch coverage (>=85% enforced)
+uv run --no-sync pytest --cov=agriculture_research --cov-report=term-missing
 
 # Run formatting, lint, strict mypy, tests, and package build
 make check
@@ -207,41 +186,19 @@ make check
 
 ---
 
-## 11. Docker
-
-Build and run the multi-stage, non-root container locally:
-
-```bash
-# Build image
-docker build -t gemini-agriculture-research-assistant:v0.1.0 .
-
-# Run CLI demo smoke check inside the container (no API key needed)
-docker run --rm --entrypoint python gemini-agriculture-research-assistant:v0.1.0 \
-  scripts/demo_research.py --mode demo
-
-# Run Streamlit UI on http://localhost:8080 in Demo Mode
-docker run --rm -p 8080:8080 -e AGRI_RESEARCH_MODE=demo \
-  gemini-agriculture-research-assistant:v0.1.0
-```
-
-To run the container in Live Mode, pass `-e GEMINI_API_KEY` at runtime (never bake secrets into the image).
-
----
-
-## 12. Optional Cloud Run Deployment *(Not Executed)*
+## 7. Optional Cloud Run Deployment *(Not Executed)*
 
 > [!NOTE]
-> The commands below are provided **strictly as optional reference instructions** for users who choose to deploy to their own Google Cloud project. No paid cloud resources or Cloud Run services are created by this repository or its CI workflows.
+> Provided **strictly as optional reference instructions**; no paid Google Cloud resources or Cloud Run deployments are executed by this repository.
 
 ```bash
-# OPTIONAL — Reference only (requires user-managed GCP project, billing, and Secret Manager)
 export PROJECT_ID="your-gcp-project-id"
 export REGION="us-central1"
 
-gcloud builds submit --tag "${REGION}-docker.pkg.dev/${PROJECT_ID}/apps/agri-research:v0.1.0"
+gcloud builds submit --tag "${REGION}-docker.pkg.dev/${PROJECT_ID}/apps/agri-research:v0.2.0"
 
 gcloud run deploy gemini-agriculture-research-assistant \
-  --image "${REGION}-docker.pkg.dev/${PROJECT_ID}/apps/agri-research:v0.1.0" \
+  --image "${REGION}-docker.pkg.dev/${PROJECT_ID}/apps/agri-research:v0.2.0" \
   --region "${REGION}" \
   --platform managed \
   --allow-unauthenticated \
@@ -252,30 +209,9 @@ gcloud run deploy gemini-agriculture-research-assistant \
 
 ---
 
-## 13. Responsible-Use Limitations
+## 8. Responsible Use, Contributing, Security & License
 
-- Synthesizes publicly indexed literature and fixture metadata; does not measure your field's soil moisture tension, infiltration curve, compaction, pathogen load, or irrigation uniformity.
-- Suppresses chemical dosages, fertilizer application rates, pesticide spray intervals, and rigid watering schedules by design.
-- Always consult your local **Cooperative Extension** office, **Certified Crop Adviser (CCA)**, accredited diagnostic laboratory, and legally binding product labels before acting. Read [docs/responsible-use.md](docs/responsible-use.md) for full details.
-
----
-
-## 14. Roadmap
-
-- **v0.2.0:** Pluggable connectors for USDA National Agricultural Library (PubAg) and FAO AGRIS APIs alongside Google Search Grounding.
-- **v0.3.0:** Read-only regional reference evapotranspiration ($\text{ET}_o$) station lookup adapter (NOAA / CIMIS / OpenET metadata).
-- **v0.4.0:** Exportable Markdown/PDF research briefs for extension workshop handouts with full citation bibliography.
-
----
-
-## 15. Contributing & Security
-
-- Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and PR quality checks.
-- See [SECURITY.md](SECURITY.md) for vulnerability reporting and secret-handling policies.
-
----
-
-## 16. Attribution & License
-
-- **Architectural Inspiration:** Inspired by [hastimal/ai-search-journey-lab](https://github.com/hastimal/ai-search-journey-lab), adapting its multi-stage search-journey decomposition, grounded retrieval provenance, deterministic verification philosophy, Google ADK orchestration, and OpenTelemetry tracing patterns to responsible agricultural research.
-- **License:** Released under the [Apache License 2.0](LICENSE).
+- **Responsible Use:** Always verify local soil, weather, cultivar, pathology, and product-label requirements with your local Cooperative Extension office or Certified Crop Adviser. See [docs/responsible-use.md](docs/responsible-use.md).
+- **Contributing & Security:** See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+- **Attribution:** Architecturally inspired by [hastimal/ai-search-journey-lab](https://github.com/hastimal/ai-search-journey-lab).
+- **License:** [Apache License 2.0](LICENSE).

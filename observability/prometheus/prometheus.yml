@@ -1,0 +1,13 @@
+# Prometheus scrape configuration for Gemini Agriculture Research Assistant
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: "agriculture-research-otel-collector"
+    static_configs:
+      - targets: ["otel-collector:8889"]
+
+  - job_name: "tempo"
+    static_configs:
+      - targets: ["tempo:3200"]

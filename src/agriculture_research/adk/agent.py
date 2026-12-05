@@ -86,7 +86,15 @@ class CropResearchAgent:
         on_step_update: StepCallback | None = None,
     ) -> GroundedResearchResponse:
         """Execute the deterministic 7-stage research pipeline preserving strict verification."""
-        return await self._workflow.run(request, on_step_update=on_step_update)
+        with workflow_span(
+            "agriculture_research.adk_orchestration",
+            attributes={
+                "workflow.stage": "adk_orchestration",
+                "adk.app_name": ADK_APP_NAME,
+                "adk.model": self._settings.gemini_model,
+            },
+        ):
+            return await self._workflow.run(request, on_step_update=on_step_update)
 
     async def run_adk_turn(
         self,
@@ -127,6 +135,7 @@ class CropResearchAgent:
         with workflow_span(
             "agriculture_research.adk_turn",
             attributes={
+                "workflow.stage": "adk_orchestration",
                 "adk.app_name": ADK_APP_NAME,
                 "adk.model": self._settings.gemini_model,
             },

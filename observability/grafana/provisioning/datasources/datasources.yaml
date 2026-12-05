@@ -1,0 +1,41 @@
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      httpMethod: POST
+      timeInterval: "5s"
+
+  - name: Tempo
+    uid: tempo
+    type: tempo
+    access: proxy
+    url: http://tempo:3200
+    isDefault: false
+    editable: false
+    jsonData:
+      httpMethod: GET
+      nodeGraph:
+        enabled: true
+      search:
+        hide: false
+      tracesToMetrics:
+        datasourceUid: prometheus
+        spanStartTimeShift: "-5m"
+        spanEndTimeShift: "5m"
+        tags:
+          - key: workflow.stage
+            value: workflow_stage
+          - key: research.mode
+            value: research_mode
+        queries:
+          - name: "Stage Duration (p95)"
+            query: "histogram_quantile(0.95, sum by (le) (agriculture_research_stage_duration_seconds_bucket{$$__tags}))"
+          - name: "Workflow Runs"
+            query: "sum(agriculture_research_workflow_runs_total{$$__tags})"

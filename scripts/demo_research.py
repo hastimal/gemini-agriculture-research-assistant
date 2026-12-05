@@ -181,7 +181,7 @@ def format_cli_report(response: GroundedResearchResponse) -> str:
 async def _async_main(argv: list[str] | None = None) -> int:
     parser = build_arg_parser()
     args = parser.parse_args(argv)
-    settings = get_settings()
+    settings = get_settings().model_copy(update={"agri_execution_surface": "cli"})
 
     overrides = AgriculturalContext(
         crop=args.crop or None,

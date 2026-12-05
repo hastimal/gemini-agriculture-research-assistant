@@ -19,6 +19,7 @@ build
 !.env.example
 tests
 docs
+observability
 .DS_Store
 .idea
 .vscode
