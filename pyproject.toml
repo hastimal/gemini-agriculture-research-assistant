@@ -3,8 +3,8 @@ requires = ["hatchling>=1.24.0"]
 build-backend = "hatchling.build"
 
 [project]
-name = "agriculture-research"
-version = "0.3.3"
+name = "gemini-agriculture-research-assistant"
+version = "0.4.0"
 description = "Evidence-grounded crop research assistant built with Gemini, Google ADK, Google Search grounding, and trusted agricultural sources."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -24,7 +24,7 @@ keywords = [
     "streamlit",
 ]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
     "Intended Audience :: Education",
@@ -32,13 +32,13 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
-    "Programming Language :: Python :: 3.13",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
+
 dependencies = [
     "aiosqlite>=0.20.0",
-    "google-genai>=1.16.0",
     "google-adk>=1.0.0",
+    "google-genai>=1.16.0",
     "opentelemetry-api>=1.26.0",
     "opentelemetry-exporter-otlp-proto-http>=1.26.0",
     "opentelemetry-sdk>=1.26.0",
@@ -46,18 +46,47 @@ dependencies = [
     "pydantic-settings>=2.4.0",
     "python-dotenv>=1.0.1",
     "sqlalchemy[asyncio]>=2.0.0",
-    "streamlit>=1.38.0",
 ]
 
 [project.optional-dependencies]
+ui = [
+    "streamlit>=1.38.0",
+]
+adk = [
+    "google-adk>=1.0.0",
+]
+observability = [
+    "opentelemetry-api>=1.26.0",
+    "opentelemetry-exporter-otlp-proto-http>=1.26.0",
+    "opentelemetry-sdk>=1.26.0",
+]
+all = [
+    "streamlit>=1.38.0",
+    "google-adk>=1.0.0",
+    "opentelemetry-api>=1.26.0",
+    "opentelemetry-exporter-otlp-proto-http>=1.26.0",
+    "opentelemetry-sdk>=1.26.0",
+]
 dev = [
+    "build>=1.2.0",
     "mypy>=1.11.0",
     "pytest>=8.3.0",
     "pytest-asyncio>=0.24.0",
     "pytest-cov>=5.0.0",
     "pyyaml>=6.0.0",
     "ruff>=0.6.0",
+    "twine>=5.1.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/hastimal/gemini-agriculture-research-assistant"
+Repository = "https://github.com/hastimal/gemini-agriculture-research-assistant"
+Issues = "https://github.com/hastimal/gemini-agriculture-research-assistant/issues"
+Documentation = "https://github.com/hastimal/gemini-agriculture-research-assistant#readme"
+Changelog = "https://github.com/hastimal/gemini-agriculture-research-assistant/releases"
+
+[project.scripts]
+crop-research = "agriculture_research.cli:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/agriculture_research"]

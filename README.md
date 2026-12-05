@@ -11,7 +11,7 @@
 [![Docker Compose](https://img.shields.io/badge/Docker-Compose-2496ED.svg)](compose.yaml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-2d6a4f.svg)](LICENSE)
 
-![Gemini Agriculture Research Assistant](assets/screenshots/crop-research-results.png)
+![Gemini Agriculture Research Assistant](https://raw.githubusercontent.com/hastimal/gemini-agriculture-research-assistant/main/assets/screenshots/crop-research-results.png)
 
 **Gemini Agriculture Research Assistant** is an open-source, evidence-grounded crop research and developer-learning system. It demonstrates how **Gemini** (via the `google-genai` Interactions API), **Google Search Grounding**, **deterministic Python verification**, **Google ADK**, and **OpenTelemetry** work together to turn complex agricultural questions into transparent, citation-backed research—while keeping consequential agronomic decisions under human control.
 
@@ -72,6 +72,34 @@ flowchart LR
 
 ## Quick Start
 
+### Install from PyPI
+
+```bash
+pip install gemini-agriculture-research-assistant
+```
+
+Optional extras:
+
+```bash
+pip install "gemini-agriculture-research-assistant[ui]"            # Streamlit web interface
+pip install "gemini-agriculture-research-assistant[adk]"           # Google ADK Dev UI support
+pip install "gemini-agriculture-research-assistant[all]"           # UI + ADK + OpenTelemetry
+```
+
+Run the installed `crop-research` CLI:
+
+```bash
+crop-research demo
+crop-research research "How should I irrigate tomatoes in clay soil during drought?" --mode demo
+crop-research doctor
+crop-research ui
+```
+
+> [!NOTE]
+> `crop-research ui` launches the Streamlit interface from the installed package. Docker observability services (Grafana, Tempo, Prometheus, OTel Collector) are not started automatically by a `pip` installation—use `./scripts/run_all.sh demo` from the repository for the full observability stack.
+
+### Full Local Stack (Docker Compose + Observability)
+
 ```bash
 chmod +x scripts/run_all.sh
 ./scripts/run_all.sh demo
@@ -124,19 +152,19 @@ Grafana (`http://localhost:3000`) is pre-provisioned with **Agriculture Research
 
 | Home & Preset Loader | Query Fan-Out Explorer |
 | :---: | :---: |
-| ![Home](assets/screenshots/crop-research-home.png) | ![Query Fan-Out](assets/screenshots/query-fanout.png) |
+| ![Home](https://raw.githubusercontent.com/hastimal/gemini-agriculture-research-assistant/main/assets/screenshots/crop-research-home.png) | ![Query Fan-Out](https://raw.githubusercontent.com/hastimal/gemini-agriculture-research-assistant/main/assets/screenshots/query-fanout.png) |
 
 | Evidence Explorer | Claim Verification |
 | :---: | :---: |
-| ![Evidence](assets/screenshots/evidence-explorer.png) | ![Verification](assets/screenshots/claim-verification.png) |
+| ![Evidence](https://raw.githubusercontent.com/hastimal/gemini-agriculture-research-assistant/main/assets/screenshots/evidence-explorer.png) | ![Verification](https://raw.githubusercontent.com/hastimal/gemini-agriculture-research-assistant/main/assets/screenshots/claim-verification.png) |
 
 | Grounded Research Agent | Tempo Trace Waterfall |
 | :---: | :---: |
-| ![Research Agent](assets/screenshots/research-agent.png) | ![Traces](assets/screenshots/trace-waterfall.png) |
+| ![Research Agent](https://raw.githubusercontent.com/hastimal/gemini-agriculture-research-assistant/main/assets/screenshots/research-agent.png) | ![Traces](https://raw.githubusercontent.com/hastimal/gemini-agriculture-research-assistant/main/assets/screenshots/trace-waterfall.png) |
 
 | Google ADK Dev UI | Grafana Overview & Trace Explorer |
 | :---: | :---: |
-| ![ADK Dev UI](assets/screenshots/adk-dev-ui.png) | ![Grafana Overview](assets/screenshots/grafana-overview.png) |
+| ![ADK Dev UI](https://raw.githubusercontent.com/hastimal/gemini-agriculture-research-assistant/main/assets/screenshots/adk-dev-ui.png) | ![Grafana Overview](https://raw.githubusercontent.com/hastimal/gemini-agriculture-research-assistant/main/assets/screenshots/grafana-overview.png) |
 
 ---
 
