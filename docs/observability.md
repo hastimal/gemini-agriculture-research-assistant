@@ -154,7 +154,10 @@ Defense-in-depth sanitization is enforced at **both** the Python SDK layer and t
 
 ## 6. Grafana Provisioning & Dashboard
 
-- **Anonymous Local Access:** Enabled with `Viewer` role at `http://localhost:3000` (admin login for local edits: `admin` / `admin`).
+- **Anonymous Local Access:** Enabled with `Editor` role at `http://localhost:3000` (bound to `127.0.0.1:3000:3000`) so `/explore` and Tempo TraceQL work without signing in (admin login: `admin` / `admin`).
+
+> [!WARNING]
+> **Security Notice:** Anonymous Editor access is intended only for the local Docker Compose demonstration. Do not expose Grafana publicly with this configuration. Production deployments must require authentication and use least-privilege roles.
 - **Provisioned Datasources:** `Prometheus` (`uid: prometheus`, default) and `Tempo` (`uid: tempo`, with `tracesToMetrics` linked to `prometheus`).
 - **Provisioned Dashboards:**
   - **Agriculture Research Assistant — Overview** (`uid: agriculture-research-overview`) at [observability/grafana/dashboards/agriculture-research-overview.json](../observability/grafana/dashboards/agriculture-research-overview.json).

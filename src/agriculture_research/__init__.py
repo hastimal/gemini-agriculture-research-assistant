@@ -22,7 +22,7 @@ from agriculture_research.models import (
 )
 from agriculture_research.workflow import ResearchWorkflow
 
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 
 __all__ = [
     "AgriculturalContext",

@@ -8,7 +8,10 @@ import streamlit as st
 
 from agriculture_research.config import Settings
 from agriculture_research.models import GroundedResearchResponse, StepStatus
-from agriculture_research.tempo_client import build_grafana_exact_trace_url
+from agriculture_research.tempo_client import (
+    build_grafana_exact_trace_url,
+    build_grafana_tempo_explore_url,
+)
 from agriculture_research.ui.state import (
     clear_all_session_history,
     export_run_json,
@@ -223,7 +226,7 @@ def render_app_shell_header(
         run_id_str = "none"
         trace_id_str = "none"
         trace_short = "none"
-        exact_trace_href = f"{grafana_base}/d/agriculture-research-traces"
+        exact_trace_href = build_grafana_tempo_explore_url(grafana_base)
 
     esc = html.escape
     header_html = f"""
@@ -240,7 +243,7 @@ def render_app_shell_header(
           <a href="{esc(grafana_base)}/d/agriculture-research-overview" target="_blank"
              rel="noopener noreferrer">📊 Grafana Overview</a>
           <a href="{esc(exact_trace_href)}" target="_blank"
-             rel="noopener noreferrer">🔎 Tempo Traces</a>
+             rel="noopener noreferrer">🔎 Open Tempo Explore</a>
           <a href="{esc(prom_base)}" target="_blank"
              rel="noopener noreferrer">📈 Prometheus</a>
         </div>

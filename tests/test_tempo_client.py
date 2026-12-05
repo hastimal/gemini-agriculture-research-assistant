@@ -15,6 +15,7 @@ from agriculture_research.telemetry import reset_telemetry_for_tests
 from agriculture_research.tempo_client import (
     TempoClient,
     build_grafana_exact_trace_url,
+    build_grafana_tempo_explore_url,
     build_span_tree_and_waterfall,
     parse_tempo_otlp_trace,
 )
@@ -216,9 +217,12 @@ async def test_tempo_client_falls_back_cleanly_to_in_memory_spans_when_offline(
     assert bundle.span_count >= 10  # workflow + 7 stages + 4 query_retrieval spans
     assert any(w.name == "agriculture_research.query_retrieval" for w in bundle.waterfall)
 
-    exact_url = build_grafana_exact_trace_url("http://localhost:3000", response.trace.trace_id)
+    exact_url = build_grafana_exact_trace_url("http://localhost:3000", response.trace.run_id)
     assert "http://localhost:3000/explore" in exact_url
-    assert response.trace.trace_id in exact_url
+    assert "schemaVersion=1" in exact_url
+    general_url = build_grafana_tempo_explore_url("http://localhost:3000")
+    assert "http://localhost:3000/explore" in general_url
+    assert "gemini-agriculture-research-assistant" in general_url
 
     recent = client.search_recent_traces(limit=10)
     assert any(item.trace_id == response.trace.trace_id for item in recent)

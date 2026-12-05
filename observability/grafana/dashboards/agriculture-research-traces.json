@@ -3,7 +3,10 @@
     "list": [
       {
         "builtIn": 1,
-        "datasource": { "type": "grafana", "uid": "-- Grafana --" },
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
         "enable": true,
         "hide": true,
         "iconColor": "rgba(0, 211, 255, 1)",
@@ -26,7 +29,7 @@
       "tags": [],
       "targetBlank": false,
       "title": "Overview Dashboard",
-      "tooltip": "Return to Agriculture Research Assistant — Overview",
+      "tooltip": "Return to Agriculture Research Assistant \u2014 Overview",
       "type": "link",
       "url": "/d/agriculture-research-overview"
     },
@@ -57,24 +60,41 @@
   ],
   "panels": [
     {
-      "gridPos": { "h": 5, "w": 24, "x": 0, "y": 0 },
+      "gridPos": {
+        "h": 5,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
       "id": 1,
       "options": {
-        "content": "### How to Inspect Nested Spans & Waterfalls in Tempo\n1. **Filter by Run ID or Mode** using the dashboard variables at the top (`Run ID Filter`, `Research Mode`, `Slow Threshold`), or click any **Trace ID** row below to open the full interactive Gantt waterfall and span attribute drawer in Grafana Explore.\n2. **Handy TraceQL Queries:**\n   - Specific Run ID: `{ resource.service.name = \"gemini-agriculture-research-assistant\" && span.workflow.run_id = \"agri_...\" }`\n   - Per-Query Fan-Out Spans: `{ name = \"agriculture_research.query_retrieval\" }`\n   - Research Agent Chat & Tool Spans: `{ name = \"agriculture_research.chat.turn\" || name = \"agriculture_research.adk.tool\" }`\n   - Live Grounding Calls: `{ name = \"agriculture_research.google_search_grounding\" }`",
+        "content": "### Quick Tempo Explore Shortcuts (No Login Required Locally)\n- **[Explore Traces in Tempo](/explore?schemaVersion=1&panes=%7B%22tracePane%22%3A%7B%22datasource%22%3A%22tempo%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22datasource%22%3A%7B%22type%22%3A%22tempo%22%2C%22uid%22%3A%22tempo%22%7D%2C%22queryType%22%3A%22traceql%22%2C%22query%22%3A%22%7B%20resource.service.name%20%3D%20%5C%22gemini-agriculture-research-assistant%5C%22%20%7D%22%2C%22limit%22%3A25%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22now-6h%22%2C%22to%22%3A%22now%22%7D%7D%7D&orgId=1)**\n- **[Workflow traces](/explore?schemaVersion=1&panes=%7B%22tracePane%22%3A%7B%22datasource%22%3A%22tempo%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22datasource%22%3A%7B%22type%22%3A%22tempo%22%2C%22uid%22%3A%22tempo%22%7D%2C%22queryType%22%3A%22traceql%22%2C%22query%22%3A%22%7B%20name%20%3D%20%5C%22agriculture_research.workflow%5C%22%20%7D%22%2C%22limit%22%3A25%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22now-6h%22%2C%22to%22%3A%22now%22%7D%7D%7D&orgId=1)** \u00b7 **[Query fan-out](/explore?schemaVersion=1&panes=%7B%22tracePane%22%3A%7B%22datasource%22%3A%22tempo%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22datasource%22%3A%7B%22type%22%3A%22tempo%22%2C%22uid%22%3A%22tempo%22%7D%2C%22queryType%22%3A%22traceql%22%2C%22query%22%3A%22%7B%20name%20%3D%20%5C%22agriculture_research.query_retrieval%5C%22%20%7D%22%2C%22limit%22%3A25%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22now-6h%22%2C%22to%22%3A%22now%22%7D%7D%7D&orgId=1)** \u00b7 **[Agent and ADK tools](/explore?schemaVersion=1&panes=%7B%22tracePane%22%3A%7B%22datasource%22%3A%22tempo%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22datasource%22%3A%7B%22type%22%3A%22tempo%22%2C%22uid%22%3A%22tempo%22%7D%2C%22queryType%22%3A%22traceql%22%2C%22query%22%3A%22%7B%20name%20%3D%20%5C%22agriculture_research.chat.turn%5C%22%20%7C%7C%20name%20%3D%20%5C%22agriculture_research.adk.tool%5C%22%20%7D%22%2C%22limit%22%3A25%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22now-6h%22%2C%22to%22%3A%22now%22%7D%7D%7D&orgId=1)** \u00b7 **[Google Search grounding](/explore?schemaVersion=1&panes=%7B%22tracePane%22%3A%7B%22datasource%22%3A%22tempo%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22datasource%22%3A%7B%22type%22%3A%22tempo%22%2C%22uid%22%3A%22tempo%22%7D%2C%22queryType%22%3A%22traceql%22%2C%22query%22%3A%22%7B%20name%20%3D%20%5C%22agriculture_research.google_search_grounding%5C%22%20%7D%22%2C%22limit%22%3A25%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22now-6h%22%2C%22to%22%3A%22now%22%7D%7D%7D&orgId=1)** \u00b7 **[Errors](/explore?schemaVersion=1&panes=%7B%22tracePane%22%3A%7B%22datasource%22%3A%22tempo%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22datasource%22%3A%7B%22type%22%3A%22tempo%22%2C%22uid%22%3A%22tempo%22%7D%2C%22queryType%22%3A%22traceql%22%2C%22query%22%3A%22%7B%20status%20%3D%20error%20%7D%22%2C%22limit%22%3A25%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22now-6h%22%2C%22to%22%3A%22now%22%7D%7D%7D&orgId=1)**\n\nClick any **Trace ID** row below to open the full interactive Gantt waterfall, parent/child hierarchy, span duration, attributes, events, and errors in Grafana Explore.",
         "mode": "markdown"
       },
       "title": "Tempo Trace Explorer Guide & TraceQL Cheat Sheet",
       "type": "text"
     },
     {
-      "datasource": { "type": "tempo", "uid": "tempo" },
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
       "fieldConfig": {
         "defaults": {
-          "custom": { "align": "auto", "cellOptions": { "type": "auto" }, "inspect": false }
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          }
         },
         "overrides": [
           {
-            "matcher": { "id": "byRegexp", "options": "traceID|Trace ID" },
+            "matcher": {
+              "id": "byRegexp",
+              "options": "traceID|Trace ID"
+            },
             "properties": [
               {
                 "id": "links",
@@ -90,16 +110,31 @@
           }
         ]
       },
-      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 5 },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 5
+      },
       "id": 2,
       "options": {
         "cellHeight": "sm",
-        "footer": { "countRows": false, "fields": "", "reducer": ["sum"], "show": false },
+        "footer": {
+          "countRows": false,
+          "fields": "",
+          "reducer": [
+            "sum"
+          ],
+          "show": false
+        },
         "showHeader": true
       },
       "targets": [
         {
-          "datasource": { "type": "tempo", "uid": "tempo" },
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
           "limit": 25,
           "query": "{resource.service.name=\"gemini-agriculture-research-assistant\" && name=\"agriculture_research.workflow\" && span.research.mode=~\"$mode\" && span.workflow.run_id=~\".*$run_id.*\"}",
           "queryType": "traceql",
@@ -111,14 +146,26 @@
       "type": "table"
     },
     {
-      "datasource": { "type": "tempo", "uid": "tempo" },
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
       "fieldConfig": {
         "defaults": {
-          "custom": { "align": "auto", "cellOptions": { "type": "auto" }, "inspect": false }
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          }
         },
         "overrides": [
           {
-            "matcher": { "id": "byRegexp", "options": "traceID|Trace ID" },
+            "matcher": {
+              "id": "byRegexp",
+              "options": "traceID|Trace ID"
+            },
             "properties": [
               {
                 "id": "links",
@@ -134,16 +181,31 @@
           }
         ]
       },
-      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 5 },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 5
+      },
       "id": 3,
       "options": {
         "cellHeight": "sm",
-        "footer": { "countRows": false, "fields": "", "reducer": ["sum"], "show": false },
+        "footer": {
+          "countRows": false,
+          "fields": "",
+          "reducer": [
+            "sum"
+          ],
+          "show": false
+        },
         "showHeader": true
       },
       "targets": [
         {
-          "datasource": { "type": "tempo", "uid": "tempo" },
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
           "limit": 25,
           "query": "{resource.service.name=\"gemini-agriculture-research-assistant\" && name=\"agriculture_research.chat.turn\" && span.chat.linked_run_id=~\".*$run_id.*\"}",
           "queryType": "traceql",
@@ -155,14 +217,26 @@
       "type": "table"
     },
     {
-      "datasource": { "type": "tempo", "uid": "tempo" },
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
       "fieldConfig": {
         "defaults": {
-          "custom": { "align": "auto", "cellOptions": { "type": "auto" }, "inspect": false }
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          }
         },
         "overrides": [
           {
-            "matcher": { "id": "byRegexp", "options": "traceID|Trace ID" },
+            "matcher": {
+              "id": "byRegexp",
+              "options": "traceID|Trace ID"
+            },
             "properties": [
               {
                 "id": "links",
@@ -178,16 +252,31 @@
           }
         ]
       },
-      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 14 },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 14
+      },
       "id": 4,
       "options": {
         "cellHeight": "sm",
-        "footer": { "countRows": false, "fields": "", "reducer": ["sum"], "show": false },
+        "footer": {
+          "countRows": false,
+          "fields": "",
+          "reducer": [
+            "sum"
+          ],
+          "show": false
+        },
         "showHeader": true
       },
       "targets": [
         {
-          "datasource": { "type": "tempo", "uid": "tempo" },
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
           "limit": 20,
           "query": "{resource.service.name=\"gemini-agriculture-research-assistant\" && (status=error || span.workflow.status=\"degraded\" || span.workflow.status=\"error\")}",
           "queryType": "traceql",
@@ -199,14 +288,26 @@
       "type": "table"
     },
     {
-      "datasource": { "type": "tempo", "uid": "tempo" },
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
       "fieldConfig": {
         "defaults": {
-          "custom": { "align": "auto", "cellOptions": { "type": "auto" }, "inspect": false }
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          }
         },
         "overrides": [
           {
-            "matcher": { "id": "byRegexp", "options": "traceID|Trace ID" },
+            "matcher": {
+              "id": "byRegexp",
+              "options": "traceID|Trace ID"
+            },
             "properties": [
               {
                 "id": "links",
@@ -222,16 +323,31 @@
           }
         ]
       },
-      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 14 },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 14
+      },
       "id": 5,
       "options": {
         "cellHeight": "sm",
-        "footer": { "countRows": false, "fields": "", "reducer": ["sum"], "show": false },
+        "footer": {
+          "countRows": false,
+          "fields": "",
+          "reducer": [
+            "sum"
+          ],
+          "show": false
+        },
         "showHeader": true
       },
       "targets": [
         {
-          "datasource": { "type": "tempo", "uid": "tempo" },
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
           "limit": 20,
           "query": "{resource.service.name=\"gemini-agriculture-research-assistant\" && duration > $min_duration}",
           "queryType": "traceql",
@@ -245,55 +361,110 @@
   ],
   "refresh": "10s",
   "schemaVersion": 39,
-  "tags": ["agriculture", "tempo", "traces", "opentelemetry", "adk"],
+  "tags": [
+    "agriculture",
+    "tempo",
+    "traces",
+    "opentelemetry",
+    "adk"
+  ],
   "templating": {
     "list": [
       {
-        "current": { "selected": true, "text": "demo|live", "value": "demo|live" },
+        "current": {
+          "selected": true,
+          "text": "demo|live",
+          "value": "demo|live"
+        },
         "hide": 0,
         "includeAll": false,
         "label": "Research Mode",
         "multi": false,
         "name": "mode",
         "options": [
-          { "selected": true, "text": "All Modes", "value": "demo|live" },
-          { "selected": false, "text": "Demo", "value": "demo" },
-          { "selected": false, "text": "Live", "value": "live" }
+          {
+            "selected": true,
+            "text": "All Modes",
+            "value": "demo|live"
+          },
+          {
+            "selected": false,
+            "text": "Demo",
+            "value": "demo"
+          },
+          {
+            "selected": false,
+            "text": "Live",
+            "value": "live"
+          }
         ],
         "query": "demo|live,demo,live",
         "type": "custom"
       },
       {
-        "current": { "selected": false, "text": "", "value": "" },
+        "current": {
+          "selected": false,
+          "text": "",
+          "value": ""
+        },
         "hide": 0,
         "label": "Run ID Filter",
         "name": "run_id",
-        "options": [{ "selected": true, "text": "", "value": "" }],
+        "options": [
+          {
+            "selected": true,
+            "text": "",
+            "value": ""
+          }
+        ],
         "query": "",
         "type": "textbox"
       },
       {
-        "current": { "selected": true, "text": "500ms", "value": "500ms" },
+        "current": {
+          "selected": true,
+          "text": "500ms",
+          "value": "500ms"
+        },
         "hide": 0,
         "includeAll": false,
         "label": "Slow Threshold",
         "multi": false,
         "name": "min_duration",
         "options": [
-          { "selected": false, "text": "50ms", "value": "50ms" },
-          { "selected": true, "text": "500ms", "value": "500ms" },
-          { "selected": false, "text": "2s", "value": "2s" },
-          { "selected": false, "text": "5s", "value": "5s" }
+          {
+            "selected": false,
+            "text": "50ms",
+            "value": "50ms"
+          },
+          {
+            "selected": true,
+            "text": "500ms",
+            "value": "500ms"
+          },
+          {
+            "selected": false,
+            "text": "2s",
+            "value": "2s"
+          },
+          {
+            "selected": false,
+            "text": "5s",
+            "value": "5s"
+          }
         ],
         "query": "50ms,500ms,2s,5s",
         "type": "custom"
       }
     ]
   },
-  "time": { "from": "now-6h", "to": "now" },
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
   "timepicker": {},
   "timezone": "browser",
-  "title": "Agriculture Research Assistant — Trace Explorer",
+  "title": "Agriculture Research Assistant \u2014 Trace Explorer",
   "uid": "agriculture-research-traces",
   "version": 1
 }

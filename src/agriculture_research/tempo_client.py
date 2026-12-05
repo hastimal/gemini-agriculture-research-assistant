@@ -466,12 +466,12 @@ def build_span_tree_and_waterfall(
     return roots, waterfall, total_duration_ms
 
 
-def build_grafana_exact_trace_url(grafana_base_url: str, trace_id: str | None) -> str:
-    """Build a direct Grafana Explore URL opening the exact Tempo trace ID."""
+def build_grafana_tempo_explore_url(
+    grafana_base_url: str,
+    traceql_query: str = '{ resource.service.name = "gemini-agriculture-research-assistant" }',
+) -> str:
+    """Build a Grafana Explore URL preconfigured for Tempo TraceQL search."""
     base = grafana_base_url.rstrip("/")
-    cleaned = (trace_id or "").strip().lower()
-    if not cleaned:
-        return f"{base}/d/agriculture-research-traces"
     panes = {
         "tracePane": {
             "datasource": "tempo",
@@ -480,7 +480,8 @@ def build_grafana_exact_trace_url(grafana_base_url: str, trace_id: str | None) -
                     "refId": "A",
                     "datasource": {"type": "tempo", "uid": "tempo"},
                     "queryType": "traceql",
-                    "query": cleaned,
+                    "query": traceql_query,
+                    "limit": 25,
                 }
             ],
             "range": {"from": "now-6h", "to": "now"},
@@ -488,6 +489,14 @@ def build_grafana_exact_trace_url(grafana_base_url: str, trace_id: str | None) -
     }
     encoded = urllib.parse.quote(json.dumps(panes, separators=(",", ":")), safe="")
     return f"{base}/explore?schemaVersion=1&panes={encoded}&orgId=1"
+
+
+def build_grafana_exact_trace_url(grafana_base_url: str, trace_id: str | None) -> str:
+    """Build a direct Grafana Explore URL opening the exact Tempo trace ID."""
+    cleaned = (trace_id or "").strip().lower()
+    if not cleaned:
+        return build_grafana_tempo_explore_url(grafana_base_url)
+    return build_grafana_tempo_explore_url(grafana_base_url, traceql_query=cleaned)
 
 
 def build_grafana_trace_explorer_url(grafana_base_url: str) -> str:

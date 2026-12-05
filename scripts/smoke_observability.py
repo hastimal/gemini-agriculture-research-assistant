@@ -310,6 +310,67 @@ def run_smoke_suite(repo_root: Path, project_name: str) -> None:
         timeout_seconds=45.0,
     )
 
+    # 9. Verify anonymous Grafana /explore access & Tempo proxy without login cookies/credentials
+    class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+        def redirect_request(
+            self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str
+        ) -> Any:
+            return None
+
+    def _check_anonymous_explore_and_tempo_proxy() -> bool:
+        opener = urllib.request.build_opener(_NoRedirectHandler())
+        try:
+            with opener.open("http://localhost:3000/explore", timeout=5.0) as resp:
+                if resp.status != 200:
+                    raise RuntimeError(f"Expected HTTP 200 on /explore, got {resp.status}")
+        except urllib.error.HTTPError as http_err:
+            loc = http_err.headers.get("Location", "")
+            raise RuntimeError(
+                f"Anonymous /explore redirected ({http_err.code}) to '{loc}' instead of serving 200"
+            ) from http_err
+
+        # Verify Tempo datasource accessible anonymously via Grafana API
+        _, ds_raw = _http_get("http://localhost:3000/api/datasources/uid/tempo")
+        ds_obj = json.loads(ds_raw)
+        if ds_obj.get("uid") != "tempo":
+            raise RuntimeError("Anonymous Grafana Tempo datasource lookup failed")
+
+        # Execute TraceQL query anonymously via Grafana Tempo proxy
+        q_anon = urllib.parse.quote(f'{{resource.service.name="{EXPECTED_SERVICE_NAME}"}}')
+        _, search_raw = _http_get(
+            f"http://localhost:3000/api/datasources/proxy/uid/tempo/api/search?q={q_anon}&limit=5"
+        )
+        traces = json.loads(search_raw).get("traces", [])
+        if not traces:
+            raise RuntimeError("Anonymous Grafana Tempo proxy TraceQL search returned 0 traces")
+
+        # Open returned trace via Grafana Tempo proxy without authentication
+        first_tid = traces[0]["traceID"]
+        trace_status, trace_raw = _http_get(
+            f"http://localhost:3000/api/datasources/proxy/uid/tempo/api/traces/{first_tid}"
+        )
+        if trace_status != 200 or "batches" not in trace_raw:
+            raise RuntimeError(f"Anonymous Tempo trace fetch failed for {first_tid}")
+
+        # Verify dashboard Explore links point to /explore (never /)
+        for uid in (EXPECTED_DASHBOARD_UID, EXPECTED_TRACES_DASHBOARD_UID):
+            _, dash_raw = _http_get(f"http://localhost:3000/api/dashboards/uid/{uid}")
+            dash = json.loads(dash_raw).get("dashboard", {})
+            explore_links = [
+                lnk.get("url", "")
+                for lnk in dash.get("links", [])
+                if "tempo" in lnk.get("title", "").lower()
+            ]
+            if not explore_links or not all(u.startswith("/explore") for u in explore_links):
+                raise RuntimeError(f"Dashboard {uid} has invalid Explore link(s): {explore_links}")
+        return True
+
+    _poll_until(
+        "Anonymous Grafana /explore, Tempo TraceQL proxy, exact trace fetch, and dashboard links",
+        _check_anonymous_explore_and_tempo_proxy,
+        timeout_seconds=30.0,
+    )
+
     print("All observability smoke checks passed!")
 
 

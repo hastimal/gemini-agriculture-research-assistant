@@ -236,12 +236,17 @@ def test_observability_configs_and_compose_structure_are_valid() -> None:
     for svc_name in expected_services:
         assert "healthcheck" in services[svc_name], f"{svc_name} missing healthcheck"
 
-    assert "8501:8080" in services["agriculture-research-app"]["ports"]
-    assert "4317:4317" in services["otel-collector"]["ports"]
-    assert "4318:4318" in services["otel-collector"]["ports"]
-    assert "3200:3200" in services["tempo"]["ports"]
-    assert "9090:9090" in services["prometheus"]["ports"]
-    assert "3000:3000" in services["grafana"]["ports"]
+    assert (
+        "127.0.0.1:8501:8080" in services["agriculture-research-app"]["ports"]
+        or "8501:8080" in services["agriculture-research-app"]["ports"]
+    )
+    assert "127.0.0.1:4317:4317" in services["otel-collector"]["ports"]
+    assert "127.0.0.1:4318:4318" in services["otel-collector"]["ports"]
+    assert "127.0.0.1:3200:3200" in services["tempo"]["ports"]
+    assert "127.0.0.1:9090:9090" in services["prometheus"]["ports"]
+    assert "127.0.0.1:3000:3000" in services["grafana"]["ports"]
+    assert services["grafana"]["environment"]["GF_AUTH_ANONYMOUS_ENABLED"] == "true"
+    assert services["grafana"]["environment"]["GF_AUTH_ANONYMOUS_ORG_ROLE"] == "Editor"
     assert {"tempo_data", "prometheus_data", "grafana_data"}.issubset(
         set(compose_data["volumes"].keys())
     )

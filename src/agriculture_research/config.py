@@ -142,7 +142,7 @@ class Settings(BaseSettings):
         alias="OTEL_SERVICE_NAME",
     )
     otel_service_version: str = Field(
-        default="0.3.0",
+        default="0.3.1",
         alias="OTEL_SERVICE_VERSION",
     )
     otel_deployment_environment: str = Field(

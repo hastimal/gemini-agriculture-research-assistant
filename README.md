@@ -5,7 +5,7 @@
 [![CI](https://github.com/hastimal/gemini-agriculture-research-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/hastimal/gemini-agriculture-research-assistant/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB.svg)](pyproject.toml)
-[![Release: v0.3.0](https://img.shields.io/badge/release-v0.3.0-2d6a4f.svg)](https://github.com/hastimal/gemini-agriculture-research-assistant/releases)
+[![Release: v0.3.1](https://img.shields.io/badge/release-v0.3.1-2d6a4f.svg)](https://github.com/hastimal/gemini-agriculture-research-assistant/releases)
 
 An open-source, evidence-grounded crop research assistant built with **Gemini**, **Google ADK**, **Google Search Grounding**, **OpenTelemetry**, **Prometheus**, **Grafana**, **Tempo**, and **Streamlit**. Designed for developers, agricultural researchers, Cooperative Extension professionals, educators, and students learning how to build responsible, observable AI research workflows.
 
@@ -65,7 +65,10 @@ flowchart LR
 
 ### Grafana, Prometheus & Tempo Quick Guide
 
-- **Grafana Access:** Open http://localhost:3000 — anonymous local `Viewer` access is enabled automatically with zero setup required (local admin credentials if editing panels: `admin` / `admin`).
+- **Grafana Access:** Open http://localhost:3000 (bound to `127.0.0.1` only) — anonymous local `Editor` access is enabled automatically so `/explore` and Tempo TraceQL queries work without signing in (local admin credentials: `admin` / `admin`).
+
+> [!WARNING]
+> **Security Notice:** Anonymous Editor access is intended only for the local Docker Compose demonstration. Do not expose Grafana publicly with this configuration. Production deployments must require authentication and use least-privilege roles.
 - **Provisioned Dashboards:**
   - **Agriculture Research Assistant — Overview** (UID: `agriculture-research-overview`), automatically set as the Grafana home dashboard across 5 rows: *System Health*, *Research Pipeline Funnel & Verification*, *Stage Performance*, *Recent Traces* (Tempo table with clickable Trace IDs), and *Research Agent Activity (Google ADK)*.
   - **Agriculture Research Assistant — Trace Explorer** (UID: `agriculture-research-traces`), dedicated Tempo dashboard for filtering workflow traces, Google ADK chat-turn traces, error/degraded spans, and slow traces.
