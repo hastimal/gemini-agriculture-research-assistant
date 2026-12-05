@@ -42,7 +42,7 @@ jobs:
         run: uv python install ${{ matrix.python-version }}
 
       - name: Install project and dev dependencies
-        run: uv sync --python ${{ matrix.python-version }} --frozen --extra dev
+        run: uv sync --python ${{ matrix.python-version }} --frozen --all-extras
 
       - name: Check formatting with Ruff
         run: uv run --no-sync ruff format --check src tests scripts
