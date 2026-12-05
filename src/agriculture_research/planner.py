@@ -1,4 +1,6 @@
-"""Research Planner: context extraction, question decomposition, query fan-out, and gap detection."""
+"""Research Planner: context extraction, question decomposition, query fan-out, and gap
+detection.
+"""
 
 from __future__ import annotations
 
@@ -153,17 +155,24 @@ class _GeminiPlanSchema(BaseModel):
 
 PLANNER_SYSTEM_INSTRUCTION = """You are an agricultural research planning specialist.
 Given a user's crop research question and any explicit context overrides:
-1. Extract structured agronomic context (crop, variety, location, climate, soil_type, growth_stage,
+1. Extract structured agronomic context (crop, variety, location, climate, soil_type,
+growth_stage,
    observed_condition, management_objective, timeframe, constraints).
 2. Strictly separate `provided_facts` (explicitly stated by the user) from `inferred_context`
-   (domain context reasonably implied for framing research, never treated as confirmed field measurements).
-3. Decompose the request into 3 to 5 focused, non-duplicative research questions covering physiological
-   crop response, soil/environmental interactions, management strategies evaluated in extension/USDA/FAO
+   (domain context reasonably implied for framing research, never treated as confirmed field
+   measurements).
+3. Decompose the request into 3 to 5 focused, non-duplicative research questions covering
+physiological
+   crop response, soil/environmental interactions, management strategies evaluated in
+   extension/USDA/FAO
    literature, and local diagnostic variables required before field application.
-4. Pair each research question with a concise academic/extension search query targeting USDA-ARS, FAO,
+4. Pair each research question with a concise academic/extension search query targeting USDA-ARS,
+FAO,
    Land-Grant Cooperative Extension, NOAA, and peer-reviewed agronomy sources.
-5. Identify critical and important missing local information (e.g., exact growth stage, soil test /
-   infiltration rate, local evapotranspiration / weather forecast, cultivar type, irrigation system).
+5. Identify critical and important missing local information (e.g., exact growth stage, soil test
+/
+   infiltration rate, local evapotranspiration / weather forecast, cultivar type, irrigation
+   system).
 Do NOT invent farm facts or prescribe chemical dosages or fixed irrigation schedules.
 """
 
@@ -379,20 +388,26 @@ def extract_context_deterministically(
 
     if soil_type and "clay" in soil_type:
         inferred_context.append(
-            "Inferred soil physics: Clay soils generally hold higher plant-available water per unit "
-            "depth than coarse sands, have slower infiltration rates (runoff/ponding risk under high "
+            "Inferred soil physics: Clay soils generally hold higher plant-available "
+            "water per unit "
+            "depth than coarse sands, have slower infiltration rates (runoff/ponding "
+            "risk under high "
             "application rates), and pose root-zone oxygen depletion (hypoxia) risks if saturated."
         )
     if crop == "tomato":
         inferred_context.append(
-            "Inferred crop physiology: Tomato yield and fruit quality respond strongly to growth-stage "
-            "moisture dynamics—flowering and fruit set are highly sensitive to severe water deficits, "
-            "while rapid wet-dry swings in clay can trigger blossom-end rot (calcium transport disruption) "
+            "Inferred crop physiology: Tomato yield and fruit quality respond strongly "
+            "to growth-stage "
+            "moisture dynamics—flowering and fruit set are highly sensitive to severe "
+            "water deficits, "
+            "while rapid wet-dry swings in clay can trigger blossom-end rot (calcium "
+            "transport disruption) "
             "and radial/concentric fruit cracking."
         )
     if observed_condition and "drought" in observed_condition:
         inferred_context.append(
-            "Inferred agronomic framing: Rehydrating already drought-stressed plants requires gradual "
+            "Inferred agronomic framing: Rehydrating already drought-stressed plants "
+            "requires gradual "
             "root-zone moisture restoration rather than sudden saturation."
         )
 
@@ -438,26 +453,34 @@ def identify_missing_information(context: AgriculturalContext) -> list[MissingIn
     if not context.growth_stage:
         add_item(
             field_name="growth_stage",
-            description="Current crop phenological stage (vegetative, flowering, fruit set, sizing, or ripening)",
+            description="Current crop phenological stage (vegetative, flowering, fruit set, "
+            "sizing, or ripening)",
             why_it_matters=(
-                "Regulated deficit irrigation tolerances change sharply by growth stage; water deficits "
-                "during flowering and early fruit set cause severe blossom drop and yield loss, whereas "
-                "controlled deficit during late ripening may conserve water with lower yield penalty."
+                "Regulated deficit irrigation tolerances change sharply by growth "
+                "stage; water deficits "
+                "during flowering and early fruit set cause severe blossom drop and "
+                "yield loss, whereas "
+                "controlled deficit during late ripening may conserve water with lower "
+                "yield penalty."
             ),
-            how_to_collect="Inspect representative plants across the field block to record dominant flower/fruit stage.",
+            how_to_collect="Inspect representative plants across the field block to record "
+            "dominant flower/fruit stage.",
             importance="critical",
         )
 
     if not context.location:
         add_item(
             field_name="location_and_evapotranspiration",
-            description="Field location, local reference evapotranspiration (ETo), and 7-to-14-day weather forecast",
+            description="Field location, local reference evapotranspiration (ETo), and "
+            "7-to-14-day weather forecast",
             why_it_matters=(
-                "Crop water demand (ETc = ETo * Kc) depends directly on local solar radiation, vapor "
+                "Crop water demand (ETc = ETo * Kc) depends directly on local solar "
+                "radiation, vapor "
                 "pressure deficit, wind, and temperature."
             ),
             how_to_collect=(
-                "Check regional ag-weather networks (e.g., NOAA, CIMIS, AZMET, MesoWest, or state extension "
+                "Check regional ag-weather networks (e.g., NOAA, CIMIS, AZMET, "
+                "MesoWest, or state extension "
                 "ETo stations) for local daily ETo and precipitation forecasts."
             ),
             importance="critical",
@@ -466,17 +489,21 @@ def identify_missing_information(context: AgriculturalContext) -> list[MissingIn
     add_item(
         field_name="soil_hydraulic_properties_and_moisture",
         description=(
-            "Measured root-zone soil moisture tension/volumetric water content, clay infiltration rate, "
+            "Measured root-zone soil moisture tension/volumetric water content, clay "
+            "infiltration rate, "
             "effective rooting depth, and subsurface compaction or drainage status"
         ),
         why_it_matters=(
             "Clay soils vary widely (well-aggregated clay loam vs compacted smectitic heavy clay); "
-            "applying water faster than the soil's basic intake rate causes surface runoff, ponding, "
+            "applying water faster than the soil's basic intake rate causes surface "
+            "runoff, ponding, "
             "and Phytophthora/root hypoxia risk."
         ),
         how_to_collect=(
-            "Use tensiometers, granular matrix sensors, or capacitance probes at active root depths "
-            "(e.g., 15 cm and 30–45 cm), inspect a soil core for compaction/hardpan, and consult USDA-NRCS "
+            "Use tensiometers, granular matrix sensors, or capacitance probes at active "
+            "root depths "
+            "(e.g., 15 cm and 30–45 cm), inspect a soil core for compaction/hardpan, "
+            "and consult USDA-NRCS "
             "Web Soil Survey plus a local soil lab texture test."
         ),
         importance="critical",
@@ -488,22 +515,28 @@ def identify_missing_information(context: AgriculturalContext) -> list[MissingIn
     ):
         add_item(
             field_name="irrigation_system_and_uniformity",
-            description="Irrigation delivery method (surface drip, subsurface drip, furrow, overhead) and distribution uniformity",
+            description="Irrigation delivery method (surface drip, subsurface drip, furrow, "
+            "overhead) and distribution uniformity",
             why_it_matters=(
-                "Cycle-and-soak pulsing, emitter spacing, and application rate limits in clay depend on "
+                "Cycle-and-soak pulsing, emitter spacing, and application rate limits "
+                "in clay depend on "
                 "delivery hardware and system pressure uniformity."
             ),
-            how_to_collect="Check emitter flow rate, spacing, operating pressure, and catch-can/flow-meter uniformity.",
+            how_to_collect="Check emitter flow rate, spacing, operating pressure, and "
+            "catch-can/flow-meter uniformity.",
             importance="important",
         )
 
     if not context.variety:
         add_item(
             field_name="cultivar_and_market_type",
-            description="Cultivar/rootstock genetics and market class (processing vs fresh-market, determinate vs indeterminate)",
+            description="Cultivar/rootstock genetics and market class (processing vs "
+            "fresh-market, determinate vs indeterminate)",
             why_it_matters=(
-                "Processing tomatoes often tolerate late-stage regulated deficit irrigation to raise "
-                "soluble solids (Brix), whereas fresh-market cultivars face higher marketable-yield loss "
+                "Processing tomatoes often tolerate late-stage regulated deficit "
+                "irrigation to raise "
+                "soluble solids (Brix), whereas fresh-market cultivars face higher "
+                "marketable-yield loss "
                 "from fruit cracking and blossom-end rot."
             ),
             how_to_collect="Check seed packet/transplant records and rootstock vigor notes.",
@@ -512,12 +545,15 @@ def identify_missing_information(context: AgriculturalContext) -> list[MissingIn
 
     add_item(
         field_name="water_quality_and_salinity",
-        description="Irrigation water electrical conductivity (ECw), sodium adsorption ratio (SAR), and soil salinity (ECe)",
+        description="Irrigation water electrical conductivity (ECw), sodium adsorption "
+        "ratio (SAR), and soil salinity (ECe)",
         why_it_matters=(
-            "Under drought and deficit irrigation in clay soils, salts accumulate in the root zone and "
+            "Under drought and deficit irrigation in clay soils, salts accumulate in "
+            "the root zone and "
             "high sodium degrades clay structure and infiltration."
         ),
-        how_to_collect="Review recent irrigation water quality and saturated-paste soil ECe laboratory reports.",
+        how_to_collect="Review recent irrigation water quality and saturated-paste soil "
+        "ECe laboratory reports.",
         importance="helpful",
     )
 
@@ -538,45 +574,58 @@ class DeterministicPlannerBackend:
             ResearchQuestion(
                 question_id="RQ1",
                 question=(
-                    f"What irrigation strategies (such as regulated deficit irrigation, root-zone "
-                    f"moisture targets, or pulsed delivery) are supported by research for {cond_term} "
-                    f"in {crop_term}{stage_suffix}?"
+                    "What irrigation strategies (such as regulated deficit irrigation, "
+                    "root-zone moisture targets, or pulsed delivery) are supported by "
+                    f"research for {cond_term} in {crop_term}{stage_suffix}?"
                 ),
                 focus_area="irrigation_strategy",
-                rationale="Identify evidence-backed water management strategies and physiological trade-offs.",
+                rationale=(
+                    "Identify evidence-backed water management strategies and "
+                    "physiological trade-offs."
+                ),
                 priority=1,
             ),
             ResearchQuestion(
                 question_id="RQ2",
                 question=(
-                    f"How do {soil_term} hydraulic properties (infiltration rate, water-holding capacity, "
-                    f"aeration, and cracking) modify irrigation scheduling and recovery from {cond_term} "
-                    f"for {crop_term}?"
+                    f"How do {soil_term} hydraulic properties (infiltration rate, "
+                    "water-holding capacity, aeration, and cracking) modify irrigation "
+                    f"scheduling and recovery from {cond_term} for {crop_term}?"
                 ),
                 focus_area="soil_water_dynamics",
-                rationale="Account for soil texture effects on infiltration, root hypoxia, and moisture swings.",
+                rationale=(
+                    "Account for soil texture effects on infiltration, root hypoxia, "
+                    "and moisture swings."
+                ),
                 priority=2,
             ),
             ResearchQuestion(
                 question_id="RQ3",
                 question=(
-                    f"How does {crop_term} sensitivity to water deficit and re-watering vary across "
-                    f"growth stages, and what physiological disorders (such as blossom-end rot, fruit "
-                    f"cracking, or root disease) arise when rehydrating stressed plants in {soil_term}?"
+                    f"How does {crop_term} sensitivity to water deficit and re-watering "
+                    "vary across growth stages, and what physiological disorders (such as "
+                    "blossom-end rot, fruit cracking, or root disease) arise when "
+                    f"rehydrating stressed plants in {soil_term}?"
                 ),
                 focus_area="physiological_response",
-                rationale="Capture stage-specific vulnerability and conflicting yield vs quality outcomes.",
+                rationale=(
+                    "Capture stage-specific vulnerability and conflicting yield vs "
+                    "quality outcomes."
+                ),
                 priority=3,
             ),
             ResearchQuestion(
                 question_id="RQ4",
                 question=(
-                    f"What site-specific soil, weather, cultivar, and irrigation system measurements "
-                    f"do Cooperative Extension and USDA/FAO guidelines require before applying research "
-                    f"findings to a local {crop_term} field?"
+                    "What site-specific soil, weather, cultivar, and irrigation system "
+                    "measurements do Cooperative Extension and USDA/FAO guidelines require "
+                    f"before applying research findings to a local {crop_term} field?"
                 ),
                 focus_area="local_diagnostics",
-                rationale="Ensure consequential on-farm decisions incorporate local diagnostic measurements.",
+                rationale=(
+                    "Ensure consequential on-farm decisions incorporate local "
+                    "diagnostic measurements."
+                ),
                 priority=4,
             ),
         ]

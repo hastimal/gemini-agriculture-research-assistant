@@ -42,13 +42,15 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--question",
         default=PRIMARY_DEMO_QUESTION,
-        help="Agricultural research question to investigate (defaults to tomato clay drought demo).",
+        help="Agricultural research question to investigate (defaults to tomato clay "
+        "drought demo).",
     )
     parser.add_argument(
         "--mode",
         choices=("auto", "demo", "live"),
         default="auto",
-        help="Execution mode: 'demo' (offline fixtures), 'live' (requires GEMINI_API_KEY), or 'auto'.",
+        help="Execution mode: 'demo' (offline fixtures), 'live' (requires "
+        "GEMINI_API_KEY), or 'auto'.",
     )
     parser.add_argument("--crop", default="", help="Optional crop override (e.g., tomato).")
     parser.add_argument("--location", default="", help="Optional location override.")
@@ -106,7 +108,8 @@ def format_cli_report(response: GroundedResearchResponse) -> str:
         dup_note = f" [merged {src.duplicate_count} hits]" if src.duplicate_count > 1 else ""
         lines.append(
             f"  [{src.source_id}] {src.title}{dup_note}\n"
-            f"         Publisher: {src.publisher} | {SOURCE_TYPE_LABELS[src.source_type]} (Tier {src.authority_tier})\n"
+            f"         Publisher: {src.publisher} | "
+            f"{SOURCE_TYPE_LABELS[src.source_type]} (Tier {src.authority_tier})\n"
             f"         Date: {src.publication_date or 'Unspecified'} | URL: {src.canonical_url}"
         )
 
@@ -115,10 +118,12 @@ def format_cli_report(response: GroundedResearchResponse) -> str:
     lines.append(subsep)
     for ca in response.claim_assessments:
         cites = ", ".join([*ca.supporting_source_ids, *ca.conflicting_source_ids]) or "None"
+        rationale = ca.conflict_note or ca.missing_evidence_note or ca.exact_support_rationale
         lines.append(
-            f"  [{ca.claim_id}] Status: {ca.status.value} | Alignment: {ca.alignment_score:.2f} | Sources: {cites}\n"
+            f"  [{ca.claim_id}] Status: {ca.status.value} | "
+            f"Alignment: {ca.alignment_score:.2f} | Sources: {cites}\n"
             f"         Claim: {ca.claim_statement}\n"
-            f"         Rationale: {ca.conflict_note or ca.missing_evidence_note or ca.exact_support_rationale}"
+            f"         Rationale: {rationale}"
         )
 
     lines.append(f"\n{subsep}")
@@ -185,7 +190,12 @@ async def _async_main(argv: list[str] | None = None) -> int:
         growth_stage=args.growth_stage or None,
     )
     has_overrides = any(
-        [overrides.crop, overrides.location, overrides.soil_type, overrides.growth_stage]
+        [
+            overrides.crop,
+            overrides.location,
+            overrides.soil_type,
+            overrides.growth_stage,
+        ]
     )
     mode: Literal["auto", "demo", "live"] = args.mode
 

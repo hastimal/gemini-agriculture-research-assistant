@@ -41,18 +41,20 @@ async def run_grounded_crop_research_tool(
     growth_stage: str = "",
     mode: str = "auto",
 ) -> dict[str, Any]:
-    """Execute the complete evidence-grounded agricultural research workflow with claim verification.
+    """Execute the complete evidence-grounded agricultural research workflow with claim
+    verification.
 
-    Args:
-        question: Primary crop research question to investigate.
-        crop: Optional explicit crop override (e.g., 'tomato').
-        location: Optional geographic location override.
-        soil_type: Optional soil texture override (e.g., 'clay').
-        growth_stage: Optional phenological stage override.
-        mode: Execution mode ('auto', 'demo', or 'live').
+        Args:
+            question: Primary crop research question to investigate.
+            crop: Optional explicit crop override (e.g., 'tomato').
+            location: Optional geographic location override.
+            soil_type: Optional soil texture override (e.g., 'clay').
+            growth_stage: Optional phenological stage override.
+            mode: Execution mode ('auto', 'demo', or 'live').
 
-    Returns:
-        GroundedResearchResponse dictionary with verified findings, citations, conflicts, and gaps.
+        Returns:
+            GroundedResearchResponse dictionary with verified findings, citations, conflicts, and
+            gaps.
     """
     normalized_mode = mode if mode in {"auto", "demo", "live"} else "auto"
     overrides = extract_context_deterministically("")
@@ -65,7 +67,12 @@ async def run_grounded_crop_research_tool(
         }
     )
     has_any_override = any(
-        [overrides.crop, overrides.location, overrides.soil_type, overrides.growth_stage]
+        [
+            overrides.crop,
+            overrides.location,
+            overrides.soil_type,
+            overrides.growth_stage,
+        ]
     )
     req = CropResearchRequest(
         question=question,

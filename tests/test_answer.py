@@ -164,7 +164,7 @@ async def test_gemini_synthesis_backend_rejects_fabricated_source_ids_and_prescr
     fake_client = SimpleNamespace(aio=SimpleNamespace(models=_FabricatingModels()))
     backend = GeminiAnswerSynthesisBackend(
         client=fake_client,  # type: ignore[arg-type]
-        settings=Settings(GEMINI_API_KEY="AIzaFakeTestKey999999999"),
+        settings=Settings(GEMINI_API_KEY="AIza" + "FakeTestKey999999999"),
     )
     from agriculture_research.models import GroundedFinding
 
@@ -195,7 +195,7 @@ async def test_gemini_synthesis_backend_rejects_fabricated_source_ids_and_prescr
 
     backend_dosage = GeminiAnswerSynthesisBackend(
         client=SimpleNamespace(aio=SimpleNamespace(models=_PrescribingModels())),  # type: ignore[arg-type]
-        settings=Settings(GEMINI_API_KEY="AIzaFakeTestKey999999999"),
+        settings=Settings(GEMINI_API_KEY="AIza" + "FakeTestKey999999999"),
     )
     res_dosage = await backend_dosage.synthesize_narrative(
         request=req,

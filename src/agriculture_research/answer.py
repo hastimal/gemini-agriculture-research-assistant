@@ -34,7 +34,8 @@ RESPONSIBLE_USE_NOTICE = (
     "retrieved literature and does not guarantee crop yield, plant health, or economic outcomes. "
     "Never apply pesticide, fertilizer, chemical dosage, or operational irrigation changes based "
     "solely on AI output—always inspect field conditions directly, verify product labels and local "
-    "regulations, and consult your local Cooperative Extension office or a Certified Crop Adviser (CCA)."
+    "regulations, and consult your local Cooperative Extension office or a Certified "
+    "Crop Adviser (CCA)."
 )
 
 
@@ -66,7 +67,8 @@ Given ONLY verified findings, explicit conflicts, and missing local parameters:
    physics, crop physiology, and local monitoring.
 Rules:
 - Cite ONLY source IDs present in the input (e.g., [SRC1], [SRC2]). Never invent citations.
-- NEVER prescribe chemical dosages, fertilizer rates, pesticide treatments, or rigid irrigation schedules.
+- NEVER prescribe chemical dosages, fertilizer rates, pesticide treatments, or rigid irrigation
+schedules.
 - Explicitly maintain uncertainty where status is PARTIALLY_SUPPORTED, CONFLICTING, or UNKNOWN.
 """
 
@@ -330,10 +332,11 @@ def _build_deterministic_narrative(
 
     if not sources or not findings:
         summary = (
-            f"Insufficient verified agricultural evidence was retrieved to establish source-supported "
-            f"management findings for {crop_label}{soil_label}{cond_label}. "
-            f"No unsupported irrigation schedules, fertilizer rates, or chemical treatments are generated; "
-            f"review the {len(missing)} missing local field variables and consult local Cooperative Extension."
+            "Insufficient verified agricultural evidence was retrieved to establish "
+            f"source-supported management findings for {crop_label}{soil_label}{cond_label}. "
+            "No unsupported irrigation schedules, fertilizer rates, or chemical treatments "
+            f"are generated; review the {len(missing)} missing local field variables and "
+            "consult local Cooperative Extension."
         )
         synthesis = [
             "Model synthesis notice: Because verified source evidence is absent or insufficient, "
@@ -348,38 +351,44 @@ def _build_deterministic_narrative(
     partial_cnt = sum(1 for f in findings if f.status == VerificationStatus.PARTIALLY_SUPPORTED)
 
     conflict_clause = (
-        f" Retrieved studies also highlight {len(conflicts)} area(s) of trade-off or conflicting results "
-        "depending on market class, cultivar, and growth stage."
+        f" Retrieved studies also highlight {len(conflicts)} area(s) of trade-off or "
+        "conflicting results depending on market class, cultivar, and growth stage."
         if conflicts
         else ""
     )
     missing_names = ", ".join(m.field_name.replace("_", " ") for m in missing[:3])
 
     summary = (
-        f"Across {len(sources)} normalized agricultural source(s) {cite_tag}, current research yields "
-        f"{supported_cnt} supported and {partial_cnt} partially supported finding(s) for "
-        f"{crop_label}{soil_label}{cond_label}.{conflict_clause} "
+        f"Across {len(sources)} normalized agricultural source(s) {cite_tag}, current "
+        f"research yields {supported_cnt} supported and {partial_cnt} partially supported "
+        f"finding(s) for {crop_label}{soil_label}{cond_label}.{conflict_clause} "
         f"Before translating literature benchmarks to a specific field, local verification of "
         f"{missing_names or 'site conditions'} is essential."
     )
 
     synthesis = [
         (
-            f"Synthesis across soil physics & plant physiology: Combining {crop_label} water-stress "
-            f"research with {context.soil_type or 'site'} hydraulic behavior indicates that matching "
-            "application rates to soil infiltration capacity and monitoring root-zone matric potential "
-            "mitigates both drought-induced blossom/fruit disorders and saturation-induced root hypoxia."
+            f"Synthesis across soil physics & plant physiology: Combining {crop_label} "
+            f"water-stress research with {context.soil_type or 'site'} hydraulic behavior "
+            "indicates that matching "
+            "application rates to soil infiltration capacity and monitoring root-zone "
+            "matric potential "
+            "mitigates both drought-induced blossom/fruit disorders and "
+            "saturation-induced root hypoxia."
         ),
         (
-            "Synthesis on transferability: Published deficit-irrigation thresholds are typically derived "
-            "under controlled cultivar, salinity, and evapotranspiration regimes; site-specific sensor "
+            "Synthesis on transferability: Published deficit-irrigation thresholds are "
+            "typically derived "
+            "under controlled cultivar, salinity, and evapotranspiration regimes; "
+            "site-specific sensor "
             "feedback rather than fixed calendar intervals governs safe field adaptation."
         ),
     ]
     if unknowns:
         synthesis.append(
-            f"Epistemic boundary: {len(unknowns)} candidate claim(s) lacked sufficient direct support "
-            "or crossed prescription safety boundaries and were excluded from established findings."
+            f"Epistemic boundary: {len(unknowns)} candidate claim(s) lacked sufficient "
+            "direct support or crossed prescription safety boundaries and were excluded "
+            "from established findings."
         )
     return summary, synthesis
 
@@ -392,19 +401,26 @@ def _build_next_questions(
     crop_label = context.crop or "crop"
     questions: list[str] = [
         (
-            f"What is the current phenological stage of the {crop_label} stand (flowering/fruit set vs "
-            "late fruit sizing/ripening), and are blossom-end rot or fruit cracking symptoms already visible?"
+            f"What is the current phenological stage of the {crop_label} stand "
+            "(flowering/fruit set vs "
+            "late fruit sizing/ripening), and are blossom-end rot or fruit cracking "
+            "symptoms already visible?"
         ),
         (
-            "What do root-zone soil moisture sensors (tensiometers or volumetric probes at 15 cm and "
-            "30–45 cm) and physical soil-core checks show regarding active root depth and subsurface compaction?"
+            "What do root-zone soil moisture sensors (tensiometers or volumetric probes "
+            "at 15 cm and "
+            "30–45 cm) and physical soil-core checks show regarding active root depth "
+            "and subsurface compaction?"
         ),
         (
-            "What is the irrigation system's actual application rate (mm/hr) relative to the clay soil's "
-            "basic infiltration rate, and can irrigation events be pulsed (cycle-and-soak) to prevent ponding?"
+            "What is the irrigation system's actual application rate (mm/hr) relative "
+            "to the clay soil's "
+            "basic infiltration rate, and can irrigation events be pulsed "
+            "(cycle-and-soak) to prevent ponding?"
         ),
         (
-            "What are the local 7-day reference evapotranspiration (ETo) values and irrigation water "
+            "What are the local 7-day reference evapotranspiration (ETo) values and "
+            "irrigation water "
             "salinity (ECw) levels from the nearest agricultural weather station and water test?"
         ),
     ]
@@ -424,17 +440,23 @@ def _build_professional_consultation_matters(context: AgriculturalContext) -> li
     crop_label = context.crop or "crop"
     return [
         (
-            f"Site-specific irrigation scheduling and sensor threshold calibration for {crop_label} "
-            "with a local Cooperative Extension irrigation/vegetable specialist or Certified Crop Adviser (CCA)."
+            f"Site-specific irrigation scheduling and sensor threshold calibration for "
+            f"{crop_label} "
+            "with a local Cooperative Extension irrigation/vegetable specialist or "
+            "Certified Crop Adviser (CCA)."
         ),
         (
-            "Diagnosis of wilting Causes: distinguishing physical drought stress from root/vascular "
-            "pathogens (e.g., Phytophthora, Verticillium, Fusarium, or root-knot nematodes) aggravated "
+            "Diagnosis of wilting Causes: distinguishing physical drought stress from "
+            "root/vascular "
+            "pathogens (e.g., Phytophthora, Verticillium, Fusarium, or root-knot "
+            "nematodes) aggravated "
             "by wet-dry cycles in heavy clay via an accredited plant diagnostic clinic."
         ),
         (
-            "Fertigation, calcium nutrition, salinity leaching fractions, or any crop-protection product "
-            "decisions, which must follow laboratory soil/tissue tests, local water quality regulations, "
+            "Fertigation, calcium nutrition, salinity leaching fractions, or any "
+            "crop-protection product "
+            "decisions, which must follow laboratory soil/tissue tests, local water "
+            "quality regulations, "
             "and legally binding product labels."
         ),
     ]
@@ -450,21 +472,27 @@ def _build_limitations(
     if mode_used == "demo":
         lims.append(
             "Executed in deterministic offline Demo Mode using curated fixture metadata from "
-            "USDA-ARS, FAO, Land-Grant Cooperative Extension, NOAA/NIDIS, and peer-reviewed agronomy "
-            "literature; configure GEMINI_API_KEY and Live Mode for real-time Google Search grounding."
+            "USDA-ARS, FAO, Land-Grant Cooperative Extension, NOAA/NIDIS, and "
+            "peer-reviewed agronomy "
+            "literature; configure GEMINI_API_KEY and Live Mode for real-time Google "
+            "Search grounding."
         )
     else:
         lims.append(
-            "Live Google Search grounding captures publicly indexed summaries and snippets available at "
-            "retrieval time and may not include paywalled full-text tables or local county bulletins."
+            "Live Google Search grounding captures publicly indexed summaries and "
+            "snippets available at "
+            "retrieval time and may not include paywalled full-text tables or local "
+            "county bulletins."
         )
     lims.append(
-        f"{len(missing)} site-specific agronomic variable(s) (such as soil hydraulic curves, local ETo, "
-        "cultivar genetics, and system uniformity) were not measured in this session."
+        f"{len(missing)} site-specific agronomic variable(s) (such as soil hydraulic curves, "
+        "local ETo, cultivar genetics, and system uniformity) were not measured in this session."
     )
     lims.append(
-        "Deterministic claim verification checks source authority, lexical/topic alignment, recency, "
-        "and contradiction signals, but cannot substitute for peer agronomist review of primary experimental data."
+        "Deterministic claim verification checks source authority, lexical/topic "
+        "alignment, recency, "
+        "and contradiction signals, but cannot substitute for peer agronomist review of "
+        "primary experimental data."
     )
     if not sources:
         lims.append("Zero verifiable external sources were available for this run.")

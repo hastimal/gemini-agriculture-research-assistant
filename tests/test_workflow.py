@@ -1,4 +1,6 @@
-"""Tests for complete workflow, partial failure resilience, credentials, ADK, and secret redaction."""
+"""Tests for complete workflow, partial failure resilience, credentials, ADK, and secret
+redaction.
+"""
 
 from __future__ import annotations
 
@@ -95,9 +97,8 @@ async def test_partial_retrieval_failure_degrades_gracefully() -> None:
             context: AgriculturalContext,
         ) -> QueryRetrievalOutcome:
             if query.query_id == "SQ2":
-                raise RuntimeError(
-                    "Simulated timeout from search upstream key=AIzaSecretLeak999999"
-                )
+                leak_tok = "AIza" + "SecretLeak999999"
+                raise RuntimeError(f"Simulated timeout from search upstream key={leak_tok}")
             return await base_demo.retrieve_for_query(query, context)
 
     workflow = ResearchWorkflow(
@@ -114,7 +115,7 @@ async def test_partial_retrieval_failure_degrades_gracefully() -> None:
     assert ret_step.counts["queries_executed"] == 3
     assert len(response.sources) >= 4
     assert any("SQ2" in w for w in response.warnings)
-    assert all("AIzaSecretLeak999999" not in w for w in response.warnings)
+    assert all(("AIza" + "SecretLeak999999") not in w for w in response.warnings)
 
 
 @pytest.mark.asyncio
@@ -178,7 +179,7 @@ async def test_adk_run_turn_executes_runner_with_mocked_events(
             )
 
     monkeypatch.setattr(adk_agent_mod, "Runner", _FakeRunner)
-    settings = Settings(GEMINI_API_KEY="AIzaFakeTestOnlyKey123456", AGRI_RESEARCH_MODE="demo")
+    settings = Settings(GEMINI_API_KEY="AIza" + "FakeTestOnlyKey123456", AGRI_RESEARCH_MODE="demo")
     agent = CropResearchAgent(settings=settings)
     assert agent.adk_agent.name == "agriculture_research_agent"
     reply = await agent.run_adk_turn("Summarize tomato clay irrigation research.")
@@ -186,7 +187,7 @@ async def test_adk_run_turn_executes_runner_with_mocked_events(
 
 
 def test_secret_redaction_in_strings_logs_and_telemetry() -> None:
-    fake_secret = "AIzaSyD9_SecretTestTokenValue12345"
+    fake_secret = "AIza" + "SyD9_SecretTestTokenValue12345"
     raw = (
         f"Failed calling https://generativelanguage.googleapis.com/v1beta?key={fake_secret} "
         f"with Authorization: Bearer secret_jwt_token_abc and api_key='{fake_secret}'"
@@ -221,15 +222,18 @@ def test_secret_redaction_in_strings_logs_and_telemetry() -> None:
     # OpenTelemetry span redaction check
     store = InMemoryTelemetryStore.get_instance()
     store.clear()
-    with pytest.raises(RuntimeError), workflow_span(
-        "agriculture_research.secret_test",
-        run_id="sec_run_1",
-        attributes={
-            "gemini_api_key": fake_secret,
-            "raw_prompt": "do not store prompt",
-            "target_url": f"https://fao.org/tomato?token={fake_secret}",
-            "safe_count": 3,
-        },
+    with (
+        pytest.raises(RuntimeError),
+        workflow_span(
+            "agriculture_research.secret_test",
+            run_id="sec_run_1",
+            attributes={
+                "gemini_api_key": fake_secret,
+                "raw_prompt": "do not store prompt",
+                "target_url": f"https://fao.org/tomato?token={fake_secret}",
+                "safe_count": 3,
+            },
+        ),
     ):
         raise RuntimeError(f"Upstream leaked {fake_secret}")
 

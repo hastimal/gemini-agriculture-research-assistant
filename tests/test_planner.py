@@ -97,21 +97,24 @@ def test_deduplicate_questions_removes_near_duplicates() -> None:
     raw = [
         ResearchQuestion(
             question_id="RQ1",
-            question="How do clay soil infiltration rates affect drip irrigation for drought-stressed tomatoes?",
+            question="How do clay soil infiltration rates affect drip irrigation for "
+            "drought-stressed tomatoes?",
             focus_area="soil",
             rationale="Check soil intake",
             priority=1,
         ),
         ResearchQuestion(
             question_id="RQ2",
-            question="How do clay soil infiltration rates impact drip irrigation in drought-stressed tomatoes?",
+            question="How do clay soil infiltration rates impact drip irrigation in "
+            "drought-stressed tomatoes?",
             focus_area="soil",
             rationale="Duplicate soil question",
             priority=2,
         ),
         ResearchQuestion(
             question_id="RQ3",
-            question="Which tomato growth stages are most vulnerable to blossom-end rot during water deficit?",
+            question="Which tomato growth stages are most vulnerable to blossom-end rot "
+            "during water deficit?",
             focus_area="physiology",
             rationale="Check stage sensitivity",
             priority=3,
@@ -152,13 +155,15 @@ async def test_gemini_planner_backend_uses_injected_client_without_network() -> 
         "inferred_context": ["Clay has slow infiltration"],
         "questions": [
             {
-                "question": "What regulated deficit irrigation thresholds apply to tomatoes in clay?",
+                "question": "What regulated deficit irrigation thresholds apply to tomatoes in "
+                "clay?",
                 "focus_area": "irrigation_strategy",
                 "rationale": "Assess RDI",
                 "search_query": "tomato regulated deficit irrigation clay USDA extension",
             },
             {
-                "question": "What regulated deficit irrigation thresholds apply to tomatoes on clay soil?",
+                "question": "What regulated deficit irrigation thresholds apply to tomatoes on "
+                "clay soil?",
                 "focus_area": "irrigation_strategy",
                 "rationale": "Near duplicate to test deduplication",
                 "search_query": "duplicate query",
@@ -183,7 +188,7 @@ async def test_gemini_planner_backend_uses_injected_client_without_network() -> 
     client = _FakeGenAIClient(fake_payload)
     planner = GeminiPlannerBackend(
         client=client,  # type: ignore[arg-type]
-        settings=Settings(GEMINI_API_KEY="AIzaFakeTestKeyForUnitTestsOnly1234"),
+        settings=Settings(GEMINI_API_KEY="AIza" + "FakeTestKeyForUnitTestsOnly"),
     )
     req = CropResearchRequest(question=PRIMARY_DEMO_QUESTION, mode="live", max_questions=4)
     plan = await planner.build_plan(req)

@@ -200,7 +200,8 @@ class ResearchWorkflow:
                     except Exception as plan_exc:
                         safe_err = redact_secrets(str(plan_exc))
                         warnings.append(
-                            f"Live planner failed ({safe_err}); used deterministic agricultural planner."
+                            f"Live planner failed ({safe_err}); "
+                            "used deterministic agricultural planner."
                         )
                         plan = await DeterministicPlannerBackend().build_plan(request)
                         s_plan.status = StepStatus.DEGRADED

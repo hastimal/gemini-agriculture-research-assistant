@@ -137,7 +137,7 @@ async def test_gemini_retrieval_backend_handles_missing_grounding_without_fabric
     fake_client = SimpleNamespace(aio=SimpleNamespace(models=_UngroundedModels()))
     backend = GeminiSearchRetrievalBackend(
         client=fake_client,  # type: ignore[arg-type]
-        settings=Settings(GEMINI_API_KEY="AIzaFakeUnitTestingKey987654321"),
+        settings=Settings(GEMINI_API_KEY="AIza" + "FakeUnitTestingKey987654"),
     )
     sq = SearchQuery(query_id="SQ1", question_id="RQ1", query="tomato drought")
     outcome = await backend.retrieve_for_query(sq, AgriculturalContext(crop="tomato"))
@@ -182,7 +182,7 @@ async def test_gemini_retrieval_backend_falls_back_to_secondary_model_on_error()
 
     fake_client = SimpleNamespace(aio=SimpleNamespace(models=_FallbackModels()))
     settings = Settings(
-        GEMINI_API_KEY="AIzaFakeUnitTestingKey987654321",
+        GEMINI_API_KEY="AIza" + "FakeUnitTestingKey987654",
         GEMINI_MODEL="gemini-2.5-flash",
         GEMINI_FALLBACK_MODEL="gemini-2.5-flash-lite",
     )

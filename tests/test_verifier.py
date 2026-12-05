@@ -62,7 +62,8 @@ def test_verifier_assigns_all_four_statuses_deterministically() -> None:
             source_id="SRC1",
             question_ids=["RQ1"],
             query_ids=["SQ1"],
-            extracted_fact="Pulsed drip irrigation in clay soil prevents surface ponding and root hypoxia in tomatoes.",
+            extracted_fact="Pulsed drip irrigation in clay soil prevents surface ponding and "
+            "root hypoxia in tomatoes.",
             stance="supports",
             topic_tags=["pulsed_clay"],
             publication_year=2023,
@@ -82,7 +83,8 @@ def test_verifier_assigns_all_four_statuses_deterministically() -> None:
             source_id="SRC1",
             question_ids=["RQ3"],
             query_ids=["SQ3"],
-            extracted_fact="Regulated deficit irrigation at 75% ETc during ripening maintains processing tomato yield.",
+            extracted_fact="Regulated deficit irrigation at 75% ETc during ripening maintains "
+            "processing tomato yield.",
             stance="supports",
             topic_tags=["rdi_conflict"],
             publication_year=2023,
@@ -92,7 +94,8 @@ def test_verifier_assigns_all_four_statuses_deterministically() -> None:
             source_id="SRC2",
             question_ids=["RQ3"],
             query_ids=["SQ3"],
-            extracted_fact="Deficit irrigation reduces marketable fresh-market tomato yield by 25% and increases blossom-end rot.",
+            extracted_fact="Deficit irrigation reduces marketable fresh-market tomato yield by "
+            "25% and increases blossom-end rot.",
             stance="conflicts",
             topic_tags=["rdi_conflict"],
             publication_year=2022,
@@ -102,7 +105,8 @@ def test_verifier_assigns_all_four_statuses_deterministically() -> None:
     claims = [
         ResearchClaim(
             claim_id="CLM1",
-            statement="Pulsed drip irrigation in clay soil prevents surface ponding and root hypoxia in tomatoes.",
+            statement="Pulsed drip irrigation in clay soil prevents surface ponding and "
+            "root hypoxia in tomatoes.",
             candidate_evidence_ids=["EV1"],
             candidate_source_ids=["SRC1"],
         ),
@@ -114,13 +118,15 @@ def test_verifier_assigns_all_four_statuses_deterministically() -> None:
         ),
         ResearchClaim(
             claim_id="CLM3",
-            statement="Regulated deficit irrigation at 75% ETc during ripening maintains processing tomato yield.",
+            statement="Regulated deficit irrigation at 75% ETc during ripening maintains "
+            "processing tomato yield.",
             candidate_evidence_ids=["EV3", "EV4"],
             candidate_source_ids=["SRC1", "SRC2"],
         ),
         ResearchClaim(
             claim_id="CLM4",
-            statement="Foliar silicon sprays eliminate drought stress completely in heavy clay tomatoes.",
+            statement="Foliar silicon sprays eliminate drought stress completely in heavy "
+            "clay tomatoes.",
             candidate_evidence_ids=[],
             candidate_source_ids=[],
         ),
@@ -131,7 +137,7 @@ def test_verifier_assigns_all_four_statuses_deterministically() -> None:
     assert results["CLM1"].status == VerificationStatus.SUPPORTED
     assert results["CLM1"].allow_as_established_finding is True
 
-    # Backed only by Tier 8 OTHER_WEB -> downgraded to PARTIALLY_SUPPORTED and not established finding
+    # Backed only by Tier 8 OTHER_WEB -> PARTIALLY_SUPPORTED and not established finding
     assert results["CLM2"].status == VerificationStatus.PARTIALLY_SUPPORTED
     assert results["CLM2"].allow_as_established_finding is False
 
@@ -159,7 +165,8 @@ def test_verifier_blocks_chemical_dosage_and_fixed_schedule_prescriptions() -> N
     ]
     prescription_claim = ResearchClaim(
         claim_id="CLM_DOSAGE",
-        statement="Apply 45 lb/acre calcium nitrate and spray fungicide every 5 days on clay tomatoes.",
+        statement="Apply 45 lb/acre calcium nitrate and spray fungicide every 5 days on "
+        "clay tomatoes.",
         category=ClaimCategory.DOSAGE_OR_CHEMICAL,
         candidate_evidence_ids=["EV1"],
         candidate_source_ids=["SRC1"],

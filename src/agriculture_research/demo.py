@@ -21,7 +21,8 @@ from agriculture_research.retrieval import (
 
 PRIMARY_DEMO_QUESTION = (
     "What does current research say about irrigation strategies for drought-stressed tomatoes "
-    "grown in clay soil, and what additional local information is needed before applying the findings?"
+    "grown in clay soil, and what additional local information is needed before "
+    "applying the findings?"
 )
 
 
@@ -66,7 +67,8 @@ DEMO_PRESETS: tuple[DemoScenarioPreset, ...] = (
         soil_type="clay loam",
         growth_stage="fruit ripening / maturation",
         climate="semi-arid Mediterranean drought",
-        management_objective="balance water conservation and fruit quality without severe yield loss",
+        management_objective="balance water conservation and fruit quality without severe yield "
+        "loss",
         constraints="subsurface drip irrigation, limited seasonal water allocation",
     ),
     DemoScenarioPreset(
@@ -88,7 +90,9 @@ DEMO_PRESETS: tuple[DemoScenarioPreset, ...] = (
 
 
 class DemoFixtureRetrievalBackend:
-    """Deterministic offline retrieval backend modeling authoritative agricultural search results."""
+    """Deterministic offline retrieval backend modeling authoritative agricultural search
+    results.
+    """
 
     async def retrieve_for_query(
         self,
@@ -102,7 +106,8 @@ class DemoFixtureRetrievalBackend:
         if query.query_id == "SQ1" or "deficit" in q_lower or "strategies" in q_lower:
             src_fao = SourceRecord(
                 source_id=f"{query.query_id}_S1",
-                title="FAO Crop Water Information: Tomato (Solanum lycopersicum) — Irrigation & Drainage",
+                title="FAO Crop Water Information: Tomato (Solanum lycopersicum) — "
+                "Irrigation & Drainage",
                 canonical_url="https://fao.org/land-water/databases-and-software/crop-information/tomato/en",
                 raw_urls=[
                     "https://www.fao.org/land-water/databases-and-software/crop-information/tomato/en/?utm_source=demo"
@@ -115,13 +120,16 @@ class DemoFixtureRetrievalBackend:
                 geographic_scope="Global",
                 crop_applicability=["tomato", "vegetables"],
                 supporting_snippets=[
-                    "Tomato flowering and fruit set are the most sensitive phenological stages to soil water deficits; regulated deficit irrigation is safest when restricted to late fruit ripening."
+                    "Tomato flowering and fruit set are the most sensitive phenological "
+                    "stages to soil water deficits; regulated deficit irrigation is "
+                    "safest when restricted to late fruit ripening."
                 ],
                 grounding_metadata={"fixture_mode": True, "query_id": query.query_id},
             )
             src_usda = SourceRecord(
                 source_id=f"{query.query_id}_S2",
-                title="USDA-ARS Water Management Research: Subsurface Drip and Deficit Irrigation in Tomatoes",
+                title="USDA-ARS Water Management Research: Subsurface Drip and Deficit "
+                "Irrigation in Tomatoes",
                 canonical_url="https://ars.usda.gov/research/programs-projects/water-management-tomato",
                 raw_urls=[
                     "https://www.ars.usda.gov/research/programs-projects/water-management-tomato/"
@@ -134,13 +142,16 @@ class DemoFixtureRetrievalBackend:
                 geographic_scope="United States",
                 crop_applicability=["tomato"],
                 supporting_snippets=[
-                    "Drip and subsurface drip irrigation deliver water directly to the active root zone, improving crop water productivity under drought compared with overhead or furrow systems."
+                    "Drip and subsurface drip irrigation deliver water directly to the "
+                    "active root zone, improving crop water productivity under drought "
+                    "compared with overhead or furrow systems."
                 ],
                 grounding_metadata={"fixture_mode": True, "query_id": query.query_id},
             )
             src_journal = SourceRecord(
                 source_id=f"{query.query_id}_S3",
-                title="Yield vs. Fruit Quality Trade-offs Under Regulated Deficit Irrigation in Tomato (Agricultural Water Management)",
+                title="Yield vs. Fruit Quality Trade-offs Under Regulated Deficit "
+                "Irrigation in Tomato (Agricultural Water Management)",
                 canonical_url="https://sciencedirect.com/science/article/pii/S0378377422004128",
                 raw_urls=["https://www.sciencedirect.com/science/article/pii/S0378377422004128"],
                 publisher="Agricultural Water Management (Peer-Reviewed Journal)",
@@ -151,20 +162,27 @@ class DemoFixtureRetrievalBackend:
                 geographic_scope="Semi-arid & Mediterranean trial synthesis",
                 crop_applicability=["tomato"],
                 supporting_snippets=[
-                    "Moderate regulated deficit irrigation (70–80% ETc) post-fruit-set improves water-use efficiency and soluble solids (Brix) in processing tomatoes, whereas severe or full-season deficit (<=50% ETc) reduces marketable fresh-market fruit weight by 15–35%."
+                    "Moderate regulated deficit irrigation (70–80% ETc) post-fruit-set "
+                    "improves water-use efficiency and soluble solids (Brix) in "
+                    "processing tomatoes, whereas severe or full-season deficit (<=50% "
+                    "ETc) reduces marketable fresh-market fruit weight by 15–35%."
                 ],
                 grounding_metadata={"fixture_mode": True, "query_id": query.query_id},
             )
             findings = [
                 RawRetrievedFinding(
                     extracted_fact=(
-                        "Targeted drip or subsurface drip irrigation delivers water directly to the "
-                        "active tomato root zone, reducing soil evaporation and improving water-use "
-                        "efficiency under drought conditions compared with furrow or overhead irrigation"
+                        "Targeted drip or subsurface drip irrigation delivers water "
+                        "directly to the "
+                        "active tomato root zone, reducing soil evaporation and improving "
+                        "water-use "
+                        "efficiency under drought conditions compared with furrow or "
+                        "overhead irrigation"
                     ),
                     direct_snippet=src_usda.supporting_snippets[0],
                     model_interpretation=(
-                        "Low-volume localized delivery aligns well with water-limited management when "
+                        "Low-volume localized delivery aligns well with water-limited "
+                        "management when "
                         "emitter spacing matches clay lateral wetting patterns."
                     ),
                     source_url=src_usda.canonical_url,
@@ -185,7 +203,8 @@ class DemoFixtureRetrievalBackend:
                     ),
                     direct_snippet=src_journal.supporting_snippets[0],
                     model_interpretation=(
-                        "Outcome depends strongly on cultivar market class and timing after fruit set."
+                        "Outcome depends strongly on cultivar market class and timing after "
+                        "fruit set."
                     ),
                     source_url=src_journal.canonical_url,
                     source_title=src_journal.title,
@@ -199,16 +218,21 @@ class DemoFixtureRetrievalBackend:
                 ),
                 RawRetrievedFinding(
                     extracted_fact=(
-                        "Sustained or severe deficit irrigation (50–60% ETc or deficit imposed before "
-                        "ripening) reduces total and marketable fresh-market tomato yield by 15–35% "
+                        "Sustained or severe deficit irrigation (50–60% ETc or deficit "
+                        "imposed before "
+                        "ripening) reduces total and marketable fresh-market tomato yield "
+                        "by 15–35% "
                         "and elevates blossom-end rot incidence"
                     ),
                     direct_snippet=(
-                        "Fresh-market trials report significant marketable fruit size penalties and "
-                        "calcium-transport disorders when deficit irrigation begins prior to late ripening."
+                        "Fresh-market trials report significant marketable fruit size "
+                        "penalties and "
+                        "calcium-transport disorders when deficit irrigation begins prior "
+                        "to late ripening."
                     ),
                     model_interpretation=(
-                        "Demonstrates why regulated deficit irrigation cannot be treated as universally "
+                        "Demonstrates why regulated deficit irrigation cannot be treated as "
+                        "universally "
                         "yield-neutral across fresh-market vs. processing tomatoes."
                     ),
                     source_url=src_fao.canonical_url,
@@ -240,12 +264,14 @@ class DemoFixtureRetrievalBackend:
         if query.query_id == "SQ2" or "infiltration" in q_lower or "hypoxia" in q_lower:
             src_ucanr = SourceRecord(
                 source_id=f"{query.query_id}_S1",
-                title="UC ANR Cooperative Extension: Drip Irrigation Management for Tomatoes on Fine-Textured Clay Soils",
+                title="UC ANR Cooperative Extension: Drip Irrigation Management for "
+                "Tomatoes on Fine-Textured Clay Soils",
                 canonical_url="https://ucanr.edu/sites/vegetable_crops/tomato-irrigation-clay-soils",
                 raw_urls=[
                     "https://ucanr.edu/sites/vegetable_crops/tomato-irrigation-clay-soils?ref=search"
                 ],
-                publisher="University of California Agriculture and Natural Resources (UC ANR Extension)",
+                publisher="University of California Agriculture and Natural Resources (UC ANR "
+                "Extension)",
                 source_type=SourceType.LAND_GRANT_EXTENSION,
                 authority_tier=4,
                 publication_date="2023-08-22",
@@ -253,13 +279,18 @@ class DemoFixtureRetrievalBackend:
                 geographic_scope="California / Western US",
                 crop_applicability=["tomato", "pepper", "vegetables"],
                 supporting_snippets=[
-                    "In clay and heavy clay soils, low infiltration rates require shorter, pulsed ('cycle-and-soak') irrigation applications to rewet drought-stressed root zones gradually without surface ponding, preferential crack bypass flow, or root-zone oxygen depletion (hypoxia)."
+                    "In clay and heavy clay soils, low infiltration rates require "
+                    "shorter, pulsed ('cycle-and-soak') irrigation applications to "
+                    "rewet drought-stressed root zones gradually without surface "
+                    "ponding, preferential crack bypass flow, or root-zone oxygen "
+                    "depletion (hypoxia)."
                 ],
                 grounding_metadata={"fixture_mode": True, "query_id": query.query_id},
             )
             src_nrcs = SourceRecord(
                 source_id=f"{query.query_id}_S2",
-                title="USDA-NRCS National Engineering Handbook Part 652: Irrigation Guide — Soil Intake & Available Water",
+                title="USDA-NRCS National Engineering Handbook Part 652: Irrigation Guide "
+                "— Soil Intake & Available Water",
                 canonical_url="https://nrcs.usda.gov/resources/guides-and-instructions/national-engineering-handbook-652",
                 raw_urls=[
                     "https://www.nrcs.usda.gov/resources/guides-and-instructions/national-engineering-handbook-652"
@@ -272,27 +303,33 @@ class DemoFixtureRetrievalBackend:
                 geographic_scope="United States",
                 crop_applicability=["general", "tomato", "vegetables"],
                 supporting_snippets=[
-                    "Clay soils retain high total water content at permanent wilting point, so volumetric water percentage alone can mislead scheduling unless paired with soil matric tension (kPa/cb) sensors."
+                    "Clay soils retain high total water content at permanent wilting "
+                    "point, so volumetric water percentage alone can mislead scheduling "
+                    "unless paired with soil matric tension (kPa/cb) sensors."
                 ],
                 grounding_metadata={"fixture_mode": True, "query_id": query.query_id},
             )
             return QueryRetrievalOutcome(
                 query=query,
                 executed_web_queries=[
-                    "tomato clay soil infiltration pulsed irrigation root hypoxia UC extension NRCS",
+                    "tomato clay soil infiltration pulsed irrigation root hypoxia UC "
+                    "extension NRCS",
                 ],
                 sources=[src_ucanr, src_nrcs],
                 findings=[
                     RawRetrievedFinding(
                         extracted_fact=(
                             "In clay soils with slow infiltration rates, pulsed ('cycle-and-soak') "
-                            "irrigation events rehydrate drought-stressed root zones gradually while "
-                            "preventing surface ponding, shrink-swell crack bypass flow, and root-zone "
+                            "irrigation events rehydrate drought-stressed root zones gradually "
+                            "while "
+                            "preventing surface ponding, shrink-swell crack bypass flow, and "
+                            "root-zone "
                             "hypoxia or Phytophthora root rot"
                         ),
                         direct_snippet=src_ucanr.supporting_snippets[0],
                         model_interpretation=(
-                            "Large single recovery irrigations on dry cracked clay either bypass roots "
+                            "Large single recovery irrigations on dry cracked clay either "
+                            "bypass roots "
                             "through macropores or waterlog the upper root zone."
                         ),
                         source_url=src_ucanr.canonical_url,
@@ -308,7 +345,8 @@ class DemoFixtureRetrievalBackend:
                     RawRetrievedFinding(
                         extracted_fact=(
                             "Clay soils hold substantial bound water unavailable to plants, making "
-                            "soil matric potential sensors (tensiometers or granular matrix sensors) "
+                            "soil matric potential sensors (tensiometers or granular matrix "
+                            "sensors) "
                             "more reliable than visual surface inspection for scheduling irrigation"
                         ),
                         direct_snippet=src_nrcs.supporting_snippets[0],
@@ -327,11 +365,12 @@ class DemoFixtureRetrievalBackend:
             )
 
         if query.query_id == "SQ3" or "blossom" in q_lower or "flowering" in q_lower:
-            # Intentionally includes a duplicate reference to the FAO tomato page (with different tracking query)
-            # so EvidenceAggregator demonstrates real duplicate-source consolidation!
+            # Intentionally includes a duplicate reference to the FAO tomato page
+            # (with different tracking query) so EvidenceAggregator merges duplicates.
             src_fao_dup = SourceRecord(
                 source_id=f"{query.query_id}_S1",
-                title="FAO Crop Water Information: Tomato (Solanum lycopersicum) — Irrigation & Drainage",
+                title="FAO Crop Water Information: Tomato (Solanum lycopersicum) — "
+                "Irrigation & Drainage",
                 canonical_url="https://www.fao.org/land-water/databases-and-software/crop-information/tomato/en/?utm_medium=referral",
                 raw_urls=[
                     "https://www.fao.org/land-water/databases-and-software/crop-information/tomato/en/?utm_medium=referral"
@@ -344,13 +383,16 @@ class DemoFixtureRetrievalBackend:
                 geographic_scope="Global",
                 crop_applicability=["tomato"],
                 supporting_snippets=[
-                    "Prioritize scarce irrigation water to protect flowering and early fruit set, as severe water stress during anthesis causes irreversible flower abortion."
+                    "Prioritize scarce irrigation water to protect flowering and early "
+                    "fruit set, as severe water stress during anthesis causes "
+                    "irreversible flower abortion."
                 ],
                 grounding_metadata={"fixture_mode": True, "query_id": query.query_id},
             )
             src_uf_ifas = SourceRecord(
                 source_id=f"{query.query_id}_S2",
-                title="UF/IFAS Cooperative Extension: Physiological Disorders of Tomato — Blossom-End Rot and Fruit Cracking",
+                title="UF/IFAS Cooperative Extension: Physiological Disorders of Tomato — "
+                "Blossom-End Rot and Fruit Cracking",
                 canonical_url="https://edis.ifas.ufl.edu/publication/hs1195",
                 raw_urls=["https://edis.ifas.ufl.edu/publication/hs1195"],
                 publisher="University of Florida IFAS Extension",
@@ -361,27 +403,35 @@ class DemoFixtureRetrievalBackend:
                 geographic_scope="Southeastern US / Humid & Subtropical",
                 crop_applicability=["tomato", "pepper"],
                 supporting_snippets=[
-                    "Abrupt heavy irrigation following a drought period causes rapid water influx into developing tomato fruit, inducing radial and concentric fruit cracking, while erratic soil moisture disrupts xylem calcium delivery and triggers blossom-end rot."
+                    "Abrupt heavy irrigation following a drought period causes rapid "
+                    "water influx into developing tomato fruit, inducing radial and "
+                    "concentric fruit cracking, while erratic soil moisture disrupts "
+                    "xylem calcium delivery and triggers blossom-end rot."
                 ],
                 grounding_metadata={"fixture_mode": True, "query_id": query.query_id},
             )
             return QueryRetrievalOutcome(
                 query=query,
                 executed_web_queries=[
-                    f"{crop_name} flowering fruit set water deficit blossom end rot cracking extension FAO",
+                    f"{crop_name} flowering fruit set water deficit "
+                    "blossom end rot cracking extension FAO",
                 ],
                 sources=[src_fao_dup, src_uf_ifas],
                 findings=[
                     RawRetrievedFinding(
                         extracted_fact=(
-                            "Flowering and early fruit set are the most drought-sensitive stages in "
-                            "tomatoes; protecting root-zone moisture during bloom prevents irreversible "
-                            "blossom drop, while abrupt heavy re-watering after drought triggers fruit "
+                            "Flowering and early fruit set are the most drought-sensitive "
+                            "stages in "
+                            "tomatoes; protecting root-zone moisture during bloom prevents "
+                            "irreversible "
+                            "blossom drop, while abrupt heavy re-watering after drought "
+                            "triggers fruit "
                             "cracking and blossom-end rot via disrupted calcium transport"
                         ),
                         direct_snippet=src_uf_ifas.supporting_snippets[0],
                         model_interpretation=(
-                            "Supports gradual multi-step moisture recovery rather than a single heavy irrigation."
+                            "Supports gradual multi-step moisture recovery rather than a single "
+                            "heavy irrigation."
                         ),
                         source_url=src_uf_ifas.canonical_url,
                         source_title=src_uf_ifas.title,
@@ -398,7 +448,8 @@ class DemoFixtureRetrievalBackend:
 
         src_noaa = SourceRecord(
             source_id=f"{query.query_id}_S1",
-            title="NOAA / NIDIS Drought.gov: Agricultural Evapotranspiration and Local Soil Moisture Monitoring",
+            title="NOAA / NIDIS Drought.gov: Agricultural Evapotranspiration and Local "
+            "Soil Moisture Monitoring",
             canonical_url="https://drought.gov/sectors/agriculture",
             raw_urls=["https://www.drought.gov/sectors/agriculture"],
             publisher="National Oceanic and Atmospheric Administration (NOAA) / NIDIS",
@@ -409,7 +460,9 @@ class DemoFixtureRetrievalBackend:
             geographic_scope="United States",
             crop_applicability=["general", "tomato", "vegetables"],
             supporting_snippets=[
-                "Site-specific irrigation decisions under drought require local reference evapotranspiration (ETo), crop stage coefficients (Kc), root-zone soil moisture observations, and salinity monitoring."
+                "Site-specific irrigation decisions under drought require local "
+                "reference evapotranspiration (ETo), crop stage coefficients (Kc), "
+                "root-zone soil moisture observations, and salinity monitoring."
             ],
             grounding_metadata={"fixture_mode": True, "query_id": query.query_id},
         )
@@ -423,13 +476,16 @@ class DemoFixtureRetrievalBackend:
                 RawRetrievedFinding(
                     extracted_fact=(
                         "Translating irrigation research into field management requires local "
-                        "reference evapotranspiration (ETo), stage-specific crop coefficients (Kc), "
-                        "measured soil infiltration and root-zone moisture, cultivar type, and water "
+                        "reference evapotranspiration (ETo), stage-specific crop "
+                        "coefficients (Kc), "
+                        "measured soil infiltration and root-zone moisture, cultivar type, "
+                        "and water "
                         "salinity (ECw) data"
                     ),
                     direct_snippet=src_noaa.supporting_snippets[0],
                     model_interpretation=(
-                        "Qualifies all literature benchmarks as contingent on local station and field data."
+                        "Qualifies all literature benchmarks as contingent on local station "
+                        "and field data."
                     ),
                     source_url=src_noaa.canonical_url,
                     source_title=src_noaa.title,

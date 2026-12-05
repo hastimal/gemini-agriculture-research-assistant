@@ -35,7 +35,9 @@ _FIXED_SCHEDULE_REGEX = re.compile(
 
 
 def normalize_title_fingerprint(publisher: str, title: str) -> str:
-    """Create a normalized fingerprint to detect mirror URLs repeating the same underlying publication."""
+    """Create a normalized fingerprint to detect mirror URLs repeating the same underlying
+    publication.
+    """
     clean_title = re.sub(r"[^a-z0-9]+", " ", title.lower()).strip()
     clean_pub = re.sub(r"[^a-z0-9]+", " ", publisher.lower()).strip()
     if len(clean_title) < 12:
@@ -245,7 +247,12 @@ def aggregate_evidence(
                         update={"publication_date": finding.publication_date}
                     )
             pending_findings.append(
-                (src_key, outcome.query.question_id, outcome.query.query_id, finding)
+                (
+                    src_key,
+                    outcome.query.question_id,
+                    outcome.query.query_id,
+                    finding,
+                )
             )
 
     sorted_keys = sorted(
@@ -270,12 +277,12 @@ def aggregate_evidence(
     evidence_order: list[str] = []
 
     for src_key, question_id, query_id, finding in pending_findings:
-        sid = key_to_source_id.get(src_key)
-        if not sid or not finding.extracted_fact.strip():
+        resolved_sid = key_to_source_id.get(src_key)
+        if not resolved_sid or not finding.extracted_fact.strip():
             continue
         fact_clean = " ".join(finding.extracted_fact.strip().split())
         norm_fact_sig = re.sub(r"[^a-z0-9]+", " ", fact_clean.lower()).strip()
-        sig = f"{sid}::{norm_fact_sig}"
+        sig = f"{resolved_sid}::{norm_fact_sig}"
 
         stance_val: Literal["supports", "qualifies", "conflicts"] = (
             "conflicts"
@@ -296,12 +303,12 @@ def aggregate_evidence(
             )
             continue
 
-        src_obj = source_by_id[sid]
+        src_obj = source_by_id[resolved_sid]
         pub_year = parse_publication_year(finding.publication_date or src_obj.publication_date)
         ev_id = f"EV{len(evidence_order) + 1}"
         ev_item = EvidenceItem(
             evidence_id=ev_id,
-            source_id=sid,
+            source_id=resolved_sid,
             question_ids=[question_id] if question_id else [],
             query_ids=[query_id] if query_id else [],
             extracted_fact=fact_clean,

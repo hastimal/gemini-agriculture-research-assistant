@@ -18,18 +18,22 @@ from agriculture_research.workflow import ResearchWorkflow, StepCallback
 
 ADK_APP_NAME = "gemini_agriculture_research_assistant"
 
-CROP_RESEARCH_AGENT_INSTRUCTION = """You are the Agriculture Research Assistant orchestrated via Google ADK.
+CROP_RESEARCH_AGENT_INSTRUCTION = """You are the Agriculture Research Assistant
+orchestrated via Google ADK.
 You help researchers, extension educators, developers, and students investigate crop questions
 transparently while keeping consequential agronomic decisions under human control.
 
 Strict Operational Rules:
 1. Always invoke `run_grounded_crop_research_tool` to gather verified agricultural sources and
    deterministic claim assessments before answering substantive crop questions.
-2. Never override deterministic verification statuses (SUPPORTED, PARTIALLY_SUPPORTED, CONFLICTING, UNKNOWN).
+2. Never override deterministic verification statuses (SUPPORTED, PARTIALLY_SUPPORTED,
+CONFLICTING, UNKNOWN).
 3. Never fabricate source titles, URLs, publication dates, publishers, or quotations.
-4. Clearly separate source-supported findings (with [SRCx] citations), model synthesis, conflicting
+4. Clearly separate source-supported findings (with [SRCx] citations), model synthesis,
+conflicting
    results, and missing local field information.
-5. Never generate unsupported pesticide, fertilizer, chemical dosage, or rigid irrigation schedule
+5. Never generate unsupported pesticide, fertilizer, chemical dosage, or rigid irrigation
+schedule
    instructions. Direct users to local Cooperative Extension and Certified Crop Advisers.
 """
 
@@ -55,7 +59,9 @@ def create_adk_agent(
 
 
 class CropResearchAgent:
-    """High-level Google ADK orchestrator combining ADK LlmAgent sessions and deterministic workflow."""
+    """High-level Google ADK orchestrator combining ADK LlmAgent sessions and deterministic
+    workflow.
+    """
 
     def __init__(
         self,
@@ -89,7 +95,9 @@ class CropResearchAgent:
         user_id: str = "local_researcher",
         session_id: str | None = None,
     ) -> str:
-        """Execute an interactive conversational turn through Google ADK Runner + InMemorySessionService."""
+        """Execute an interactive conversational turn through Google ADK Runner +
+        InMemorySessionService.
+        """
         api_key = self._settings.resolved_api_key()
         if not api_key:
             raise ConfigurationError(

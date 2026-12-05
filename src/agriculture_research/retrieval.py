@@ -284,7 +284,9 @@ class RawRetrievedFinding:
 
 @dataclass
 class QueryRetrievalOutcome:
-    """Retrieval output for a single SearchQuery, preserving errors for partial-failure resilience."""
+    """Retrieval output for a single SearchQuery, preserving errors for partial-failure
+    resilience.
+    """
 
     query: SearchQuery
     executed_web_queries: list[str] = field(default_factory=list)
@@ -307,7 +309,8 @@ class RetrievalBackend(Protocol):
 
 
 GROUNDED_RETRIEVAL_INSTRUCTION = """You are an agricultural research evidence gatherer.
-Use Google Search grounding to retrieve current, factual agricultural research addressing the query.
+Use Google Search grounding to retrieve current, factual agricultural research addressing the
+query.
 
 Source Priority Order (strictly prefer):
 1. USDA and USDA Agricultural Research Service (ARS) / NRCS
@@ -320,9 +323,12 @@ Source Priority Order (strictly prefer):
 
 Rules:
 - Report concise factual statements strictly supported by retrieved sources.
-- Note crop applicability, growth-stage distinctions, soil-type nuances, and any disagreements across studies.
-- NEVER fabricate source titles, URLs, publication dates, publishers, quotations, or chemical/irrigation prescriptions.
-- If retrieved sources do not address part of the question, state clearly that evidence was not found.
+- Note crop applicability, growth-stage distinctions, soil-type nuances, and any disagreements
+across studies.
+- NEVER fabricate source titles, URLs, publication dates, publishers, quotations, or
+chemical/irrigation prescriptions.
+- If retrieved sources do not address part of the question, state clearly that evidence was not
+found.
 """
 
 
@@ -331,9 +337,10 @@ def extract_grounding_metadata_safely(
     query: SearchQuery,
     context: AgriculturalContext,
 ) -> tuple[list[str], list[SourceRecord], list[RawGroundingSupport]]:
-    """Extract executed web queries, verified SourceRecords, and segment supports from GroundingMetadata.
+    """Extract executed web queries, verified SourceRecords, and segment supports from
+    GroundingMetadata.
 
-    Never fabricates URLs or titles: only chunks with real web URIs become SourceRecords.
+        Never fabricates URLs or titles: only chunks with real web URIs become SourceRecords.
     """
     if grounding_metadata is None:
         return [], [], []
@@ -453,7 +460,9 @@ class GeminiSearchRetrievalBackend:
         query: SearchQuery,
         context: AgriculturalContext,
     ) -> QueryRetrievalOutcome:
-        """Run a single grounded search request and extract verified sources and evidence segments."""
+        """Run a single grounded search request and extract verified sources and evidence
+        segments.
+        """
         try:
             client = self._get_client()
         except Exception as exc:

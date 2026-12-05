@@ -108,7 +108,8 @@ def _render_response(response: GroundedResearchResponse) -> None:
     mode_banner = (
         "🧪 **Demo Mode (Deterministic Offline Fixtures)** — Running without live API calls."
         if response.mode_used == "demo"
-        else "🌐 **Live Gemini + Google Search Grounding Mode** — Grounded in real-time web retrieval."
+        else "🌐 **Live Gemini + Google Search Grounding Mode** — Grounded in real-time "
+        "web retrieval."
     )
     st.info(mode_banner)
 
@@ -232,9 +233,7 @@ def _render_response(response: GroundedResearchResponse) -> None:
             if paired_sq:
                 st.code(paired_sq.query, language="text")
         if response.executed_web_queries:
-            st.caption(
-                "Executed grounding queries: " + " | ".join(response.executed_web_queries)
-            )
+            st.caption("Executed grounding queries: " + " | ".join(response.executed_web_queries))
 
     # 6. Sources Consulted
     st.subheader("6. Trusted Agricultural Sources Consulted")
@@ -246,11 +245,14 @@ def _render_response(response: GroundedResearchResponse) -> None:
                 else ""
             )
             with st.container(border=True):
+                pub_str = src.publication_date or "Unspecified"
+                type_lbl = SOURCE_TYPE_LABELS[src.source_type]
                 st.markdown(
                     f"**[{src.source_id}] {src.title}**  \n"
-                    f"Publisher: **{src.publisher}** · Category: `{SOURCE_TYPE_LABELS[src.source_type]}` "
-                    f"(Tier {src.authority_tier}) · Published: `{src.publication_date or 'Unspecified'}` · "
-                    f"Retrieved: `{src.retrieval_date}` · Scope: `{src.geographic_scope}`{dup_label}  \n"
+                    f"Publisher: **{src.publisher}** · Category: `{type_lbl}` "
+                    f"(Tier {src.authority_tier}) · Published: `{pub_str}` · "
+                    f"Retrieved: `{src.retrieval_date}` · "
+                    f"Scope: `{src.geographic_scope}`{dup_label}  \n"
                     f"Canonical URL: {src.canonical_url}"
                 )
     else:
@@ -322,8 +324,10 @@ def render_app() -> None:
     st.title("🌱 Gemini Agriculture Research Assistant")
     st.markdown(
         "*From complex crop questions to transparent, evidence-grounded research.*  \n"
-        "Built with **Gemini**, **Google ADK**, **Google Search Grounding**, and **deterministic claim verification**. "
-        "This tool is a **research assistant, not an autonomous agronomist**—consequential field decisions stay under human control."
+        "Built with **Gemini**, **Google ADK**, **Google Search Grounding**, and "
+        "**deterministic claim verification**. "
+        "This tool is a **research assistant, not an autonomous "
+        "agronomist**—consequential field decisions stay under human control."
     )
 
     top_left, top_right = st.columns([3, 2])

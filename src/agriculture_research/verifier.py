@@ -99,7 +99,9 @@ def _detect_textual_conflict(text_a: str, text_b: str) -> bool:
 
 
 def _evaluate_recency(years: list[int]) -> tuple[str, bool]:
-    """Return human-readable recency assessment and whether all dated evidence is stale (>15 yrs)."""
+    """Return human-readable recency assessment and whether all dated evidence is stale
+    (>15 yrs).
+    """
     if not years:
         return "Publication date not specified in metadata; treat recency with caution.", False
     newest = max(years)
@@ -111,7 +113,8 @@ def _evaluate_recency(years: list[int]) -> tuple[str, bool]:
     if age <= 15:
         return f"Established agronomic literature ({span_str}); verify local updates.", False
     return (
-        f"Older literature ({span_str}, >{age} years old); confirm against current extension guides.",
+        f"Older literature ({span_str}, >{age} years old); "
+        "confirm against current extension guides.",
         True,
     )
 
@@ -214,7 +217,9 @@ def verify_claims(
     sources: list[SourceRecord],
     context: AgriculturalContext,
 ) -> list[ClaimAssessment]:
-    """Deterministically evaluate every ResearchClaim into SUPPORTED, PARTIALLY_SUPPORTED, CONFLICTING, or UNKNOWN."""
+    """Deterministically evaluate every ResearchClaim into SUPPORTED, PARTIALLY_SUPPORTED,
+    CONFLICTING, or UNKNOWN.
+    """
     ev_by_id = {ev.evidence_id: ev for ev in evidence_items}
     src_by_id = {src.source_id: src for src in sources}
     assessments: list[ClaimAssessment] = []
@@ -278,7 +283,9 @@ def verify_claims(
                     recency_assessment="No dated evidence available.",
                     geographic_relevance="Unverified.",
                     crop_stage_relevance="Unverified.",
-                    exact_support_rationale="Claim lacks supporting retrieved evidence and is suppressed from established findings.",
+                    exact_support_rationale="Claim lacks supporting retrieved "
+                    "evidence and is suppressed from "
+                    "established findings.",
                     missing_evidence_note=missing_reason,
                     allow_as_established_finding=False,
                 )
@@ -488,7 +495,8 @@ def verify_claims(
                     geographic_relevance=geo_desc,
                     crop_stage_relevance=crop_desc,
                     exact_support_rationale=rationale,
-                    missing_evidence_note="Local field confirmation required before operationalizing.",
+                    missing_evidence_note="Local field confirmation required "
+                    "before operationalizing.",
                     allow_as_established_finding=has_trusted_authority and crop_ok,
                 )
             )
