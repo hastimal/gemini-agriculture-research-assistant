@@ -30,6 +30,7 @@ from agriculture_research.gemini_client import InteractionsService
 from agriculture_research.models import (
     CropResearchRequest,
     GroundedResearchResponse,
+    QueryExecutionRecord,
     ResearchPlan,
     StepStatus,
     VerificationStatus,
@@ -138,6 +139,9 @@ class ResearchWorkflow:
         )
 
         warnings: list[str] = []
+        active_model_name = (
+            "deterministic-fixture" if effective_mode == "demo" else self._settings.gemini_model
+        )
         if (
             effective_mode == "live"
             and self._planner_override is None
@@ -145,7 +149,8 @@ class ResearchWorkflow:
         ):
             try:
                 startup_service = InteractionsService(settings=self._settings)
-                _resolved_model, fallback_warn = await startup_service.validate_startup_models()
+                resolved_model, fallback_warn = await startup_service.validate_startup_models()
+                active_model_name = resolved_model
                 if fallback_warn:
                     warnings.append(fallback_warn)
                 if isinstance(planner_backend, GeminiPlannerBackend):
@@ -176,7 +181,9 @@ class ResearchWorkflow:
         step_by_key = {s.step_key: s for s in steps}
         trace_model = WorkflowTrace(
             run_id=run_id,
+            session_id=request.session_id,
             mode=effective_mode,
+            model_used=active_model_name,
             started_at=started_at,
             steps=steps,
         )
@@ -186,14 +193,19 @@ class ResearchWorkflow:
                 on_step_update(step, trace_model)
 
         try:
+            root_attrs: dict[str, str] = {
+                "research.mode": effective_mode,
+                "workflow.stage": "workflow",
+                "workflow.surface": surface,
+                "gen_ai.request.model": active_model_name,
+            }
+            if request.session_id:
+                root_attrs["workflow.session_id"] = request.session_id
+
             with workflow_span(
                 "agriculture_research.workflow",
                 run_id=run_id,
-                attributes={
-                    "research.mode": effective_mode,
-                    "workflow.stage": "workflow",
-                    "workflow.surface": surface,
-                },
+                attributes=root_attrs,
             ) as root_span:
                 if root_span.get_span_context().trace_id:
                     trace_model.trace_id = f"{root_span.get_span_context().trace_id:032x}"
@@ -375,13 +387,45 @@ class ResearchWorkflow:
                     ) as span:
                         failed_queries = 0
                         for sq in queries:
+                            q_t0 = time.perf_counter()
                             try:
-                                outcome = await retrieval_backend.retrieve_for_query(
-                                    sq, plan.context
-                                )
+                                with workflow_span(
+                                    "agriculture_research.query_retrieval",
+                                    run_id=run_id,
+                                    attributes={
+                                        "research.mode": effective_mode,
+                                        "workflow.stage": "retrieval",
+                                        "research.query_id": sq.query_id,
+                                        "research.question_id": sq.question_id,
+                                    },
+                                ) as q_span:
+                                    outcome = await retrieval_backend.retrieve_for_query(
+                                        sq, plan.context
+                                    )
+                                    if outcome.latency_ms <= 0.0:
+                                        outcome.latency_ms = round(
+                                            max(0.0, (time.perf_counter() - q_t0) * 1000.0), 2
+                                        )
+                                    q_span.set_attribute(
+                                        "research.source_count", len(outcome.sources)
+                                    )
+                                    q_span.set_attribute(
+                                        "workflow.status",
+                                        "error"
+                                        if outcome.error
+                                        else ("degraded" if outcome.warning else "completed"),
+                                    )
                             except Exception as q_exc:
                                 safe_q_err = redact_secrets(str(q_exc))
-                                outcome = QueryRetrievalOutcome(query=sq, error=safe_q_err)
+                                outcome = QueryRetrievalOutcome(
+                                    query=sq,
+                                    latency_ms=round(
+                                        max(0.0, (time.perf_counter() - q_t0) * 1000.0), 2
+                                    ),
+                                    model_used=active_model_name,
+                                    grounding_status="failed",
+                                    error=safe_q_err,
+                                )
                                 metrics_rec.record_grounding_failure(
                                     mode=effective_mode,
                                     error_type=type(q_exc).__name__,
@@ -389,6 +433,8 @@ class ResearchWorkflow:
                                 )
                             if outcome.error:
                                 failed_queries += 1
+                            if outcome.model_used and outcome.model_used != "deterministic-fixture":
+                                active_model_name = outcome.model_used
                             outcomes.append(outcome)
 
                         raw_source_count = sum(len(o.sources) for o in outcomes)
@@ -534,7 +580,13 @@ class ResearchWorkflow:
                             1 for a in assessments if a.status == VerificationStatus.UNKNOWN
                         )
                         suppressed_cnt = sum(
-                            1 for a in assessments if not a.allow_as_established_finding
+                            1
+                            for a in assessments
+                            if a.is_safety_suppressed
+                            or (
+                                not a.allow_as_established_finding
+                                and a.status != VerificationStatus.CONFLICTING
+                            )
                         )
                         span.set_attribute("research.claim_count", len(assessments))
                         span.set_attribute("research.supported_claim_count", sup_cnt)
@@ -598,14 +650,52 @@ class ResearchWorkflow:
                 emit_update(s_ans)
                 t0 = time.perf_counter()
                 try:
+                    rq_text_by_id = {rq.question_id: rq.question for rq in plan.research_questions}
+                    query_executions: list[QueryExecutionRecord] = []
+                    for outcome in outcomes:
+                        sq = outcome.query
+                        q_status = (
+                            StepStatus.FAILED
+                            if outcome.error
+                            else (
+                                StepStatus.DEGRADED
+                                if outcome.grounding_status == "empty"
+                                else StepStatus.COMPLETED
+                            )
+                        )
+                        dedup_sids = list(bundle.query_to_source_ids.get(sq.query_id, []))
+                        query_executions.append(
+                            QueryExecutionRecord(
+                                query_id=sq.query_id,
+                                question_id=sq.question_id,
+                                research_question=rq_text_by_id.get(sq.question_id, ""),
+                                query=sq.query,
+                                status=q_status,
+                                source_count=len(outcome.sources),
+                                deduplicated_source_ids=dedup_sids,
+                                executed_web_queries=list(outcome.executed_web_queries),
+                                latency_ms=outcome.latency_ms,
+                                model_used=outcome.model_used or active_model_name,
+                                grounding_status=outcome.grounding_status,
+                                used_fallback_model=outcome.used_fallback_model,
+                                error=outcome.error,
+                                warning=outcome.warning,
+                            )
+                        )
+
+                    trace_model.model_used = active_model_name
                     trace_model.totals = {
                         "questions": len(plan.research_questions),
                         "queries": len(queries),
+                        "sources_retrieved": raw_source_count,
                         "sources": len(bundle.sources),
                         "evidence_items": len(bundle.evidence_items),
+                        "supported_claims": sup_cnt,
+                        "partially_supported_claims": part_cnt,
                         "verified_claims": sup_cnt + part_cnt,
                         "conflicting_claims": conf_cnt,
                         "unknown_claims": unk_cnt,
+                        "suppressed_claims": suppressed_cnt,
                     }
                     with workflow_span(
                         "agriculture_research.answer_composition",
@@ -629,6 +719,8 @@ class ResearchWorkflow:
                             mode_used=effective_mode,
                             warnings=warnings,
                             trace=trace_model,
+                            query_executions=query_executions,
+                            model_used=active_model_name,
                             synthesis_backend=synthesis_backend,
                         )
                         span.set_attribute(
@@ -671,6 +763,7 @@ class ResearchWorkflow:
 
                 has_degraded = any(s.status == StepStatus.DEGRADED for s in steps)
                 wf_status = "degraded" if has_degraded else "completed"
+                trace_model.status = StepStatus.DEGRADED if has_degraded else StepStatus.COMPLETED
                 root_span.set_attribute("workflow.status", wf_status)
                 root_span.set_attribute("research.question_count", len(plan.research_questions))
                 root_span.set_attribute("research.query_count", len(queries))
@@ -678,7 +771,10 @@ class ResearchWorkflow:
                 root_span.set_attribute("research.evidence_count", len(bundle.evidence_items))
                 root_span.set_attribute("research.claim_count", len(assessments))
                 root_span.set_attribute("research.supported_claim_count", sup_cnt)
+                root_span.set_attribute("research.partially_supported_claim_count", part_cnt)
+                root_span.set_attribute("research.conflicting_claim_count", conf_cnt)
                 root_span.set_attribute("research.unknown_claim_count", unk_cnt)
+                root_span.set_attribute("research.suppressed_claim_count", suppressed_cnt)
 
                 metrics_rec.record_workflow_success(
                     mode=effective_mode,

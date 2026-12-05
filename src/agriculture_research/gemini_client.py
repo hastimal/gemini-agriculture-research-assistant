@@ -11,6 +11,7 @@ import hashlib
 import inspect
 import logging
 import re
+import time
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
@@ -24,7 +25,7 @@ from agriculture_research.config import (
     get_settings,
     redact_secrets,
 )
-from agriculture_research.telemetry import workflow_span
+from agriculture_research.telemetry import get_metrics_recorder, workflow_span
 
 logger = logging.getLogger("agriculture_research.gemini_client")
 
@@ -546,6 +547,7 @@ class InteractionsService:
         primary_failure_note: str | None = None
 
         for idx, model_name in enumerate(candidates):
+            call_t0 = time.perf_counter()
             try:
                 with workflow_span(
                     span_name,
@@ -574,8 +576,20 @@ class InteractionsService:
                             f"succeeded with fallback model '{model_name}'."
                         )
                         self._active_model_override = model_name
+                    get_metrics_recorder().record_gemini_duration(
+                        duration_seconds=max(0.0, time.perf_counter() - call_t0),
+                        stage=stage_label,
+                        status="ok",
+                        surface=self._settings.agri_execution_surface,
+                    )
                     return parsed
             except Exception as exc:
+                get_metrics_recorder().record_gemini_duration(
+                    duration_seconds=max(0.0, time.perf_counter() - call_t0),
+                    stage=stage_label,
+                    status="error",
+                    surface=self._settings.agri_execution_surface,
+                )
                 kind = classify_gemini_exception(exc)
                 safe_msg = redact_secrets(str(exc), secrets)
                 logger.warning(

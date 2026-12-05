@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import logging
+import re
+import time
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 from agriculture_research.config import Settings, get_settings, redact_secrets
@@ -178,35 +180,56 @@ def classify_agricultural_source(
 ) -> tuple[SourceType, int, str]:
     """Classify a source according to the 7-level Agricultural Source Policy.
 
-    Returns:
-        Tuple of (SourceType, authority_tier 1..8, inferred_publisher_name).
+    Handles both direct institutional URLs and Google Search Grounding redirect URLs
+    whose target domain or institution appears in `title` or `publisher_hint`.
     """
     parsed = urlparse(url.strip())
     host = parsed.netloc.lower()
     if host.startswith("www."):
         host = host[4:]
-    combined_text = f"{title} {publisher_hint} {url}".lower()
 
-    if _host_matches(host, _USDA_HOSTS) or "usda" in host:
+    # When Google Search Grounding uses a redirect URL, inspect domain-like title tokens too
+    effective_host = host
+    if "vertexaisearch.cloud.google.com" in host or not host:
+        domain_match = re.search(
+            r"\b([a-z0-9-]+(?:\.[a-z0-9-]+)+\.(?:gov|edu|org|int|ac\.uk|nl|au|fr|br|com))\b",
+            f"{title} {publisher_hint}".lower(),
+        )
+        if domain_match:
+            effective_host = domain_match.group(1)
+            if effective_host.startswith("www."):
+                effective_host = effective_host[4:]
+
+    combined_text = f"{title} {publisher_hint} {effective_host}".lower()
+
+    if (
+        _host_matches(effective_host, _USDA_HOSTS)
+        or "usda" in effective_host
+        or re.search(r"\busda\b|\busda-ars\b|\busda-nrcs\b", combined_text)
+    ):
         pub = publisher_hint or (
             "USDA Agricultural Research Service (ARS)"
-            if "ars.usda.gov" in host or "agricultural research service" in combined_text
+            if "ars.usda.gov" in effective_host or "agricultural research service" in combined_text
             else (
                 "USDA Natural Resources Conservation Service (NRCS)"
-                if "nrcs.usda.gov" in host
+                if "nrcs.usda.gov" in effective_host or "nrcs" in combined_text
                 else "United States Department of Agriculture (USDA)"
             )
         )
         return SourceType.USDA_ARS, SOURCE_AUTHORITY_PRIORITY[SourceType.USDA_ARS], pub
 
-    if _host_matches(host, _FAO_HOSTS):
+    if _host_matches(effective_host, _FAO_HOSTS) or re.search(
+        r"\bfao\.org\b|\bfood and agriculture organization\b|\bfao\b", combined_text
+    ):
         pub = publisher_hint or "Food and Agriculture Organization of the United Nations (FAO)"
         return SourceType.FAO, SOURCE_AUTHORITY_PRIORITY[SourceType.FAO], pub
 
-    if _host_matches(host, _WEATHER_CLIMATE_HOSTS):
+    if _host_matches(effective_host, _WEATHER_CLIMATE_HOSTS) or re.search(
+        r"\bnoaa\b|\bdrought\.gov\b|\bnidis\b|\bcimis\b", combined_text
+    ):
         pub = publisher_hint or (
             "National Oceanic and Atmospheric Administration (NOAA) / NIDIS"
-            if "noaa" in host or "drought.gov" in host or "weather.gov" in host
+            if "noaa" in combined_text or "drought.gov" in combined_text
             else "Authoritative Weather & Climate Agency"
         )
         return (
@@ -215,47 +238,77 @@ def classify_agricultural_source(
             pub,
         )
 
-    if _host_matches(host, _GOV_AGRI_HOSTS) or (
-        host.endswith(".gov")
+    if _host_matches(effective_host, _GOV_AGRI_HOSTS) or (
+        effective_host.endswith(".gov")
         and any(k in combined_text for k in ("agricultur", "department", "water", "conservation"))
     ):
-        pub = publisher_hint or f"Government Agricultural / Resource Agency ({host})"
+        pub = publisher_hint or f"Government Agricultural / Resource Agency ({effective_host})"
         return (
             SourceType.GOVERNMENT_AGENCY,
             SOURCE_AUTHORITY_PRIORITY[SourceType.GOVERNMENT_AGENCY],
             pub,
         )
 
-    if _host_matches(host, _EXTENSION_HOST_MARKERS) or (
-        host.endswith(".edu")
-        and any(
-            k in combined_text for k in ("extension", "agronomy", "horticulture", "ipm", "crop")
+    if (
+        _host_matches(effective_host, _EXTENSION_HOST_MARKERS)
+        or (
+            effective_host.endswith(".edu")
+            and any(
+                k in combined_text for k in ("extension", "agronomy", "horticulture", "ipm", "crop")
+            )
         )
+        or "cooperative extension" in combined_text
+        or re.search(r"\buc\s*anr\b|\bifas\b", combined_text)
     ):
-        pub = publisher_hint or f"Land-Grant University / Cooperative Extension ({host})"
+        label_host = effective_host if "vertexaisearch" not in effective_host else title.strip()
+        pub = publisher_hint or f"Land-Grant University / Cooperative Extension ({label_host})"
         return (
             SourceType.LAND_GRANT_EXTENSION,
             SOURCE_AUTHORITY_PRIORITY[SourceType.LAND_GRANT_EXTENSION],
             pub,
         )
 
-    if _host_matches(host, _PEER_REVIEWED_HOSTS):
-        pub = publisher_hint or f"Peer-Reviewed Agricultural Journal ({host})"
+    if _host_matches(effective_host, _PEER_REVIEWED_HOSTS) or any(
+        j in combined_text
+        for j in (
+            "sciencedirect",
+            "springer",
+            "mdpi",
+            "frontiers in plant",
+            "agricultural water management",
+            "hortscience",
+            "agronomy journal",
+            "ncbi",
+            "pubmed",
+        )
+    ):
+        label_host = effective_host if "vertexaisearch" not in effective_host else title.strip()
+        pub = publisher_hint or f"Peer-Reviewed Agricultural Journal ({label_host})"
         return (
             SourceType.PEER_REVIEWED,
             SOURCE_AUTHORITY_PRIORITY[SourceType.PEER_REVIEWED],
             pub,
         )
 
-    if _host_matches(host, _RESEARCH_INSTITUTION_HOSTS) or host.endswith(".edu"):
-        pub = publisher_hint or f"Agricultural Research Institution ({host})"
+    if (
+        _host_matches(effective_host, _RESEARCH_INSTITUTION_HOSTS)
+        or effective_host.endswith(".edu")
+        or any(inst in combined_text for inst in ("cgiar", "cimmyt", "irri", "icrisat", "csiro"))
+    ):
+        label_host = effective_host if "vertexaisearch" not in effective_host else title.strip()
+        pub = publisher_hint or f"Agricultural Research Institution ({label_host})"
         return (
             SourceType.RESEARCH_INSTITUTION,
             SOURCE_AUTHORITY_PRIORITY[SourceType.RESEARCH_INSTITUTION],
             pub,
         )
 
-    pub = publisher_hint or (host if host else "Unspecified Web Source")
+    fallback_pub = (
+        title.strip()
+        if ("vertexaisearch" in effective_host and title.strip())
+        else (effective_host if effective_host else "Unspecified Web Source")
+    )
+    pub = publisher_hint or fallback_pub
     return SourceType.OTHER_WEB, SOURCE_AUTHORITY_PRIORITY[SourceType.OTHER_WEB], pub
 
 
@@ -287,15 +340,17 @@ class RawRetrievedFinding:
 
 @dataclass
 class QueryRetrievalOutcome:
-    """Retrieval output for a single SearchQuery, preserving errors for partial-failure
-    resilience.
-    """
+    """Retrieval output for a single SearchQuery, preserving errors and execution telemetry."""
 
     query: SearchQuery
     executed_web_queries: list[str] = field(default_factory=list)
     sources: list[SourceRecord] = field(default_factory=list)
     findings: list[RawRetrievedFinding] = field(default_factory=list)
     supports: list[RawGroundingSupport] = field(default_factory=list)
+    model_used: str = "deterministic-fixture"
+    latency_ms: float = 0.0
+    used_fallback_model: bool = False
+    grounding_status: Literal["grounded", "fixture", "empty", "failed"] = "fixture"
     error: str | None = None
     warning: str | None = None
 
@@ -472,6 +527,7 @@ class GeminiSearchRetrievalBackend:
             "Summarize only factual findings grounded in retrieved agricultural sources."
         )
 
+        t0 = time.perf_counter()
         try:
             parsed_interaction: ParsedInteractionResult = (
                 await self._interactions.create_interaction(
@@ -483,6 +539,7 @@ class GeminiSearchRetrievalBackend:
                 )
             )
         except Exception as exc:
+            elapsed_ms = round(max(0.0, (time.perf_counter() - t0) * 1000.0), 2)
             err_type = (
                 exc.kind.value if isinstance(exc, GeminiInteractionError) else type(exc).__name__
             )
@@ -492,7 +549,15 @@ class GeminiSearchRetrievalBackend:
                 surface=self._settings.agri_execution_surface,
             )
             safe_err = redact_secrets(str(exc))
-            return QueryRetrievalOutcome(query=query, error=safe_err)
+            return QueryRetrievalOutcome(
+                query=query,
+                model_used=self._settings.gemini_model,
+                latency_ms=elapsed_ms,
+                grounding_status="failed",
+                error=safe_err,
+            )
+
+        elapsed_ms = round(max(0.0, (time.perf_counter() - t0) * 1000.0), 2)
 
         retrieval_today = date.today().isoformat()
         crop_list = [context.crop] if context.crop else []
@@ -565,6 +630,10 @@ class GeminiSearchRetrievalBackend:
             return QueryRetrievalOutcome(
                 query=query,
                 executed_web_queries=parsed_interaction.executed_search_queries,
+                model_used=parsed_interaction.model_used or self._settings.gemini_model,
+                latency_ms=elapsed_ms,
+                used_fallback_model=parsed_interaction.used_fallback_model,
+                grounding_status="empty",
                 warning=(
                     f"Interactions grounding returned no verifiable source URLs for "
                     f"{query.query_id}; ungrounded model text was not promoted to verified "
@@ -600,6 +669,10 @@ class GeminiSearchRetrievalBackend:
             sources=sources,
             findings=findings,
             supports=supports,
+            model_used=parsed_interaction.model_used or self._settings.gemini_model,
+            latency_ms=elapsed_ms,
+            used_fallback_model=parsed_interaction.used_fallback_model,
+            grounding_status="grounded",
             warning=parsed_interaction.fallback_warning,
         )
 

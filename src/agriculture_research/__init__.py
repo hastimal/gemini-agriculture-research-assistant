@@ -8,18 +8,21 @@ from agriculture_research.models import (
     EvidenceItem,
     GroundedResearchResponse,
     MissingInformation,
+    QueryExecutionRecord,
     ResearchClaim,
     ResearchQuestion,
+    RunKpiSummary,
     SearchQuery,
     SourceRecord,
     SourceType,
     VerificationStatus,
     WorkflowStep,
     WorkflowTrace,
+    compute_run_kpis,
 )
 from agriculture_research.workflow import ResearchWorkflow
 
-__version__ = "0.2.1"
+__version__ = "0.3.0"
 
 __all__ = [
     "AgriculturalContext",
@@ -29,9 +32,11 @@ __all__ = [
     "EvidenceItem",
     "GroundedResearchResponse",
     "MissingInformation",
+    "QueryExecutionRecord",
     "ResearchClaim",
     "ResearchQuestion",
     "ResearchWorkflow",
+    "RunKpiSummary",
     "SearchQuery",
     "Settings",
     "SourceRecord",
@@ -40,5 +45,6 @@ __all__ = [
     "WorkflowStep",
     "WorkflowTrace",
     "__version__",
+    "compute_run_kpis",
     "get_settings",
 ]

@@ -287,6 +287,8 @@ def verify_claims(
                     "evidence and is suppressed from "
                     "established findings.",
                     missing_evidence_note=missing_reason,
+                    is_safety_suppressed=is_prescription,
+                    suppression_reason=missing_reason,
                     allow_as_established_finding=False,
                 )
             )
@@ -443,6 +445,11 @@ def verify_claims(
                         "Suppressed per safety policy: requires site-specific calibration and "
                         "registered local extension/label verification."
                     ),
+                    is_safety_suppressed=True,
+                    suppression_reason=(
+                        "Safety policy: chemical dosages, fertilizer rates, and fixed site-blind "
+                        "irrigation schedules require local lab/extension calibration."
+                    ),
                     allow_as_established_finding=False,
                 )
             )
@@ -478,6 +485,19 @@ def verify_claims(
                 if reasons
                 else "Supported conditionally depending on local field variables."
             )
+            allow_partial = has_trusted_authority and crop_ok
+            partial_suppression = (
+                None
+                if allow_partial
+                else (
+                    "Excluded from established findings: "
+                    + (
+                        "backed only by unclassified Tier-8 web sources."
+                        if not has_trusted_authority
+                        else "source crop scope does not match target crop."
+                    )
+                )
+            )
             assessments.append(
                 ClaimAssessment(
                     claim_id=claim.claim_id,
@@ -497,7 +517,9 @@ def verify_claims(
                     exact_support_rationale=rationale,
                     missing_evidence_note="Local field confirmation required "
                     "before operationalizing.",
-                    allow_as_established_finding=has_trusted_authority and crop_ok,
+                    is_safety_suppressed=False,
+                    suppression_reason=partial_suppression,
+                    allow_as_established_finding=allow_partial,
                 )
             )
             continue

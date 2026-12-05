@@ -142,7 +142,7 @@ class Settings(BaseSettings):
         alias="OTEL_SERVICE_NAME",
     )
     otel_service_version: str = Field(
-        default="0.2.1",
+        default="0.3.0",
         alias="OTEL_SERVICE_VERSION",
     )
     otel_deployment_environment: str = Field(
@@ -157,6 +157,18 @@ class Settings(BaseSettings):
         default="http://localhost:3000",
         alias="GRAFANA_URL",
     )
+    prometheus_url: str = Field(
+        default="http://localhost:9090",
+        alias="PROMETHEUS_URL",
+    )
+    tempo_url: str = Field(
+        default="http://localhost:3200",
+        alias="TEMPO_URL",
+    )
+    tempo_internal_url: str | None = Field(
+        default=None,
+        alias="TEMPO_INTERNAL_URL",
+    )
 
     @field_validator(
         "gemini_model",
@@ -166,6 +178,10 @@ class Settings(BaseSettings):
         "otel_service_version",
         "otel_deployment_environment",
         "otel_exporter_otlp_endpoint",
+        "grafana_url",
+        "prometheus_url",
+        "tempo_url",
+        "tempo_internal_url",
         mode="before",
     )
     @classmethod

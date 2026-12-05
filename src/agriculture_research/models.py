@@ -140,6 +140,7 @@ class CropResearchRequest(BaseModel):
     context_overrides: AgriculturalContext | None = None
     mode: Literal["auto", "demo", "live"] = "auto"
     max_questions: int = Field(default=4, ge=1, le=8)
+    session_id: str | None = None
 
     @field_validator("question", mode="before")
     @classmethod
@@ -174,6 +175,27 @@ class SearchQuery(BaseModel):
     query: str
     preferred_domains: list[str] = Field(default_factory=list)
     rationale: str = ""
+
+
+class QueryExecutionRecord(BaseModel):
+    """Per-query execution metadata surfaced in the Query Fan-Out explorer."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    query_id: str
+    question_id: str
+    research_question: str = ""
+    query: str
+    status: StepStatus = StepStatus.COMPLETED
+    source_count: int = Field(default=0, ge=0)
+    deduplicated_source_ids: list[str] = Field(default_factory=list)
+    executed_web_queries: list[str] = Field(default_factory=list)
+    latency_ms: float = Field(default=0.0, ge=0.0)
+    model_used: str = "deterministic-fixture"
+    grounding_status: Literal["grounded", "fixture", "empty", "failed"] = "fixture"
+    used_fallback_model: bool = False
+    error: str | None = None
+    warning: str | None = None
 
 
 class MissingInformation(BaseModel):
@@ -276,6 +298,8 @@ class ClaimAssessment(BaseModel):
     exact_support_rationale: str = ""
     conflict_note: str | None = None
     missing_evidence_note: str | None = None
+    is_safety_suppressed: bool = False
+    suppression_reason: str | None = None
     allow_as_established_finding: bool = False
 
 
@@ -312,11 +336,34 @@ class WorkflowTrace(BaseModel):
 
     run_id: str
     trace_id: str | None = None
+    session_id: str | None = None
     mode: Literal["demo", "live"] = "demo"
+    model_used: str = "deterministic-fixture"
+    status: StepStatus = StepStatus.COMPLETED
     started_at: str = Field(default_factory=lambda: datetime.now(UTC).isoformat())
     total_duration_ms: float = 0.0
     steps: list[WorkflowStep] = Field(default_factory=list)
     totals: dict[str, int] = Field(default_factory=dict)
+
+
+class RunKpiSummary(BaseModel):
+    """Single source-of-truth KPI summary shared across Research, Verification, and Metrics."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    research_questions: int = 0
+    search_queries: int = 0
+    sources_retrieved: int = 0
+    sources_deduplicated: int = 0
+    evidence_items: int = 0
+    claims_total: int = 0
+    supported_claims: int = 0
+    partially_supported_claims: int = 0
+    conflicting_claims: int = 0
+    unknown_claims: int = 0
+    suppressed_unsafe_claims: int = 0
+    excluded_claims: int = 0
+    duration_ms: float = 0.0
 
 
 class GroundedResearchResponse(BaseModel):
@@ -328,6 +375,7 @@ class GroundedResearchResponse(BaseModel):
     context: AgriculturalContext
     research_questions: list[ResearchQuestion] = Field(default_factory=list)
     search_queries: list[SearchQuery] = Field(default_factory=list)
+    query_executions: list[QueryExecutionRecord] = Field(default_factory=list)
     executed_web_queries: list[str] = Field(default_factory=list)
     sources: list[SourceRecord] = Field(default_factory=list)
     evidence_items: list[EvidenceItem] = Field(default_factory=list)
@@ -344,5 +392,50 @@ class GroundedResearchResponse(BaseModel):
     limitations: list[str] = Field(default_factory=list)
     responsible_use_notice: str
     mode_used: Literal["demo", "live"] = "demo"
+    model_used: str = "deterministic-fixture"
     warnings: list[str] = Field(default_factory=list)
     trace: WorkflowTrace
+
+
+def compute_run_kpis(response: GroundedResearchResponse) -> RunKpiSummary:
+    """Compute exact, non-ambiguous KPI counts for a completed GroundedResearchResponse."""
+    supported = sum(
+        1 for a in response.claim_assessments if a.status == VerificationStatus.SUPPORTED
+    )
+    partial = sum(
+        1 for a in response.claim_assessments if a.status == VerificationStatus.PARTIALLY_SUPPORTED
+    )
+    conflicting = sum(
+        1 for a in response.claim_assessments if a.status == VerificationStatus.CONFLICTING
+    )
+    unknown = sum(1 for a in response.claim_assessments if a.status == VerificationStatus.UNKNOWN)
+    suppressed_unsafe = sum(
+        1
+        for a in response.claim_assessments
+        if a.is_safety_suppressed
+        or (not a.allow_as_established_finding and a.status != VerificationStatus.CONFLICTING)
+    )
+    excluded_total = sum(
+        1 for a in response.claim_assessments if not a.allow_as_established_finding
+    )
+
+    if response.query_executions:
+        raw_sources = sum(q.source_count for q in response.query_executions)
+    else:
+        raw_sources = sum(s.duplicate_count for s in response.sources)
+
+    return RunKpiSummary(
+        research_questions=len(response.research_questions),
+        search_queries=len(response.search_queries),
+        sources_retrieved=max(raw_sources, len(response.sources)),
+        sources_deduplicated=len(response.sources),
+        evidence_items=len(response.evidence_items),
+        claims_total=len(response.claim_assessments),
+        supported_claims=supported,
+        partially_supported_claims=partial,
+        conflicting_claims=conflicting,
+        unknown_claims=unknown,
+        suppressed_unsafe_claims=suppressed_unsafe,
+        excluded_claims=excluded_total,
+        duration_ms=response.trace.total_duration_ms,
+    )

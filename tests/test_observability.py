@@ -282,6 +282,15 @@ def test_observability_configs_and_compose_structure_are_valid() -> None:
     assert dash_json["title"] == "Agriculture Research Assistant — Overview"
     assert len(dash_json["panels"]) >= 16
 
+    traces_dash_json = json.loads(
+        (REPO_ROOT / "observability/grafana/dashboards/agriculture-research-traces.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert traces_dash_json["uid"] == "agriculture-research-traces"
+    assert traces_dash_json["title"] == "Agriculture Research Assistant — Trace Explorer"
+    assert len(traces_dash_json["panels"]) >= 5
+
 
 def test_run_all_script_syntax_and_help_and_invalid_command() -> None:
     script = REPO_ROOT / "scripts" / "run_all.sh"

@@ -5,7 +5,7 @@
 [![CI](https://github.com/hastimal/gemini-agriculture-research-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/hastimal/gemini-agriculture-research-assistant/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB.svg)](pyproject.toml)
-[![Release: v0.2.1](https://img.shields.io/badge/release-v0.2.1-2d6a4f.svg)](https://github.com/hastimal/gemini-agriculture-research-assistant/releases)
+[![Release: v0.3.0](https://img.shields.io/badge/release-v0.3.0-2d6a4f.svg)](https://github.com/hastimal/gemini-agriculture-research-assistant/releases)
 
 An open-source, evidence-grounded crop research assistant built with **Gemini**, **Google ADK**, **Google Search Grounding**, **OpenTelemetry**, **Prometheus**, **Grafana**, **Tempo**, and **Streamlit**. Designed for developers, agricultural researchers, Cooperative Extension professionals, educators, and students learning how to build responsible, observable AI research workflows.
 
@@ -31,8 +31,8 @@ Running `./scripts/run_all.sh` with no arguments safely defaults to `demo` mode,
 
 | Service | Local URL / Endpoint | Host Port | Purpose |
 | :--- | :--- | :---: | :--- |
-| **Crop Research Assistant** | http://localhost:8501 | `8501` | Interactive Streamlit *Crop Research Journey* UI (non-root container) |
-| **Grafana** | http://localhost:3000 | `3000` | Pre-provisioned **Agriculture Research Assistant — Overview** dashboard & Tempo trace explorer |
+| **Crop Research Assistant** | http://localhost:8501 | `8501` | 6-tab Streamlit *Crop Research Assistant* UI (`Research`, `Query Fan-Out`, `Evidence`, `Verification`, `Research Agent`, `Traces`) |
+| **Grafana** | http://localhost:3000 | `3000` | Provisioned **Overview** (`agriculture-research-overview`) & **Trace Explorer** (`agriculture-research-traces`) dashboards |
 | **Prometheus** | http://localhost:9090 | `9090` | Scrapes Collector metrics (`5s` interval) with 7-day / 1 GB bounded local retention |
 | **Grafana Tempo** | http://localhost:3200 | `3200` | Distributed trace backend storing nested workflow, stage, ADK, and Gemini spans |
 | **OTel Collector (gRPC)** | `localhost:4317` | `4317` | OpenTelemetry Collector Contrib OTLP gRPC receiver |
@@ -66,12 +66,15 @@ flowchart LR
 ### Grafana, Prometheus & Tempo Quick Guide
 
 - **Grafana Access:** Open http://localhost:3000 — anonymous local `Viewer` access is enabled automatically with zero setup required (local admin credentials if editing panels: `admin` / `admin`).
-- **Provisioned Dashboard:** **Agriculture Research Assistant — Overview** (UID: `agriculture-research-overview`), automatically set as the Grafana home dashboard. Includes 16 panels covering total runs, success rate, failed workflows, p50/p95/p99 workflow latency, per-stage p95 latency, stage failures, questions/queries/sources/deduplicated-sources/evidence gauges, claims by verification status, suppressed unsupported claims, grounding failures, recent workflow activity, and one-click links to Tempo.
+- **Provisioned Dashboards:**
+  - **Agriculture Research Assistant — Overview** (UID: `agriculture-research-overview`), automatically set as the Grafana home dashboard across 5 rows: *System Health*, *Research Pipeline Funnel & Verification*, *Stage Performance*, *Recent Traces* (Tempo table with clickable Trace IDs), and *Research Agent Activity (Google ADK)*.
+  - **Agriculture Research Assistant — Trace Explorer** (UID: `agriculture-research-traces`), dedicated Tempo dashboard for filtering workflow traces, Google ADK chat-turn traces, error/degraded spans, and slow traces.
 - **Prometheus Queries (http://localhost:9090):**
   - `sum by (research_mode, surface) (agriculture_research_workflow_runs_total)`
   - `histogram_quantile(0.95, sum by (le, workflow_stage) (agriculture_research_stage_duration_seconds_bucket))`
+  - `sum by (tool_name) (agriculture_research_agent_tool_calls_total)`
   - `sum(agriculture_research_claims_supported)` / `sum(agriculture_research_unsupported_claims_suppressed)`
-- **Tempo Trace Exploration:** In Grafana, click **Explore** (select `Tempo`, UID `tempo`) or click **Explore Traces in Tempo** in the top-right of the Overview dashboard. Search with TraceQL `{resource.service.name="gemini-agriculture-research-assistant"}` to inspect nested spans across ADK orchestration, planning, retrieval, evidence aggregation, deterministic verification, and answer composition.
+- **Tempo Trace Exploration:** Inspect traces directly inside the Streamlit **6. Traces** tab (server-side Tempo query with Gantt waterfall, hierarchical span tree, span attribute/event inspector, and standalone in-memory fallback) or click **Open Exact Trace in Tempo** to open that exact `trace_id` in Grafana Explore.
 - **Credential & Privacy Handling:** `./scripts/run_all.sh live` reads `GEMINI_API_KEY` from your shell environment or untracked `.env` file, fails early if missing or set to a placeholder, and never prints the key. Raw user questions, prompts, answers, API keys, source excerpts, crop/location strings, and full URLs are excluded from trace attributes and Prometheus labels.
 - **Volume Persistence & Reset:** Prometheus (`prometheus_data`), Tempo (`tempo_data`), and Grafana (`grafana_data`) persist across `./scripts/run_all.sh stop` and `restart`. Run `./scripts/run_all.sh clean` whenever you want a fresh reset.
 - **Docker Requirements & Troubleshooting:** Allocate at least **2 CPUs and 3 GB RAM** to Docker. If startup reports a port binding error on `8501`, `3000`, `9090`, `3200`, `4317`, or `4318`, inspect active listeners (`lsof -i :<port>`) and stop conflicting local services. See [docs/observability.md](docs/observability.md) for complete details.
@@ -113,7 +116,8 @@ flowchart LR
 3. **Evidence Aggregator ([evidence.py](src/agriculture_research/evidence.py)):** Canonicalizes URLs, merges repeated URLs and print/PDF mirrors (`duplicate_count`), links `EvidenceItem`s to research questions and queries, and keeps `extracted_fact` separate from `model_interpretation`.
 4. **Evidence Verifier ([verifier.py](src/agriculture_research/verifier.py)):** Deterministically evaluates claim-to-source alignment, authority tier, publication recency, geographic and crop/stage applicability, conflicting evidence, and prescription safety rules.
 5. **Answer Composer ([answer.py](src/agriculture_research/answer.py)):** Builds citation-backed findings (`[SRC1]`), conflicting-evidence summaries, labeled model synthesis, missing-information checklists, next field questions, professional-consultation guidance, and responsible-use notices.
-6. **Workflow, ADK & Telemetry ([workflow.py](src/agriculture_research/workflow.py), [adk/agent.py](src/agriculture_research/adk/agent.py), [telemetry.py](src/agriculture_research/telemetry.py)):** Coordinates the 7 stages with OpenTelemetry traces/metrics and Google ADK `LlmAgent` + `FunctionTool` interfaces while preserving the in-app execution trace view.
+6. **Grounded Research Agent ([adk/chat_agent.py](src/agriculture_research/adk/chat_agent.py), [adk/chat_tools.py](src/agriculture_research/adk/chat_tools.py)):** Conversational Google ADK `LlmAgent` + Gemini Interactions assistant strictly grounded in a completed research run via 11 typed inspection tools (`get_run_summary`, `list_research_questions`, `list_search_queries`, `search_run_sources`, `get_source_details`, `search_evidence`, `list_claims_by_status`, `explain_claim_assessment`, `list_conflicting_findings`, `list_missing_information`, `get_citations_for_claim`). Never performs silent web searches in chat, refuses unsafe prescriptions, and explicitly states `"not found in this research run"` when evidence is absent.
+7. **Six-Tab UI & Tempo Explorer ([app.py](src/agriculture_research/app.py), [ui/](src/agriculture_research/ui/), [tempo_client.py](src/agriculture_research/tempo_client.py)):** Compact conference-grade Streamlit experience organized into **1. Research**, **2. Query Fan-Out** (Journey + Table views), **3. Evidence** (search, 6 filters, 4 sort modes, pagination, CSV/JSON exports), **4. Verification** (separate Supported, Partially Supported, Conflicting, Unknown, and Suppressed KPIs), **5. Research Agent**, and **6. Traces** (Tempo + in-memory waterfall & span tree).
 
 See [docs/architecture.md](docs/architecture.md) and [docs/observability.md](docs/observability.md) for deep-dive details.
 
@@ -170,7 +174,10 @@ uv run --no-sync python scripts/demo_research.py --mode live
 | `LOG_LEVEL` | `INFO` | Structured JSON log level (`DEBUG`, `INFO`, `WARNING`, `ERROR`). |
 | `OTEL_SERVICE_NAME` | `gemini-agriculture-research-assistant` | OpenTelemetry `service.name` resource attribute. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | *(unset)* | Optional OTLP HTTP endpoint (e.g., `http://localhost:4318`). |
-| `GRAFANA_URL` | `http://localhost:3000` | Base Grafana URL linked in the UI trace expander when OTLP export is active. |
+| `GRAFANA_URL` | `http://localhost:3000` | Base Grafana URL linked in the application shell and Trace Explorer. |
+| `PROMETHEUS_URL` | `http://localhost:9090` | Base Prometheus URL linked in the application shell. |
+| `TEMPO_URL` | `http://localhost:3200` | Base Tempo HTTP API URL queried by `TempoClient` when running on the host. |
+| `TEMPO_INTERNAL_URL` | *(unset)* | Optional container-internal Tempo URL (e.g., `http://tempo:3200` in Compose). |
 
 ---
 
@@ -195,10 +202,10 @@ make check
 export PROJECT_ID="your-gcp-project-id"
 export REGION="us-central1"
 
-gcloud builds submit --tag "${REGION}-docker.pkg.dev/${PROJECT_ID}/apps/agri-research:v0.2.1"
+gcloud builds submit --tag "${REGION}-docker.pkg.dev/${PROJECT_ID}/apps/agri-research:v0.3.0"
 
 gcloud run deploy gemini-agriculture-research-assistant \
-  --image "${REGION}-docker.pkg.dev/${PROJECT_ID}/apps/agri-research:v0.2.1" \
+  --image "${REGION}-docker.pkg.dev/${PROJECT_ID}/apps/agri-research:v0.3.0" \
   --region "${REGION}" \
   --platform managed \
   --allow-unauthenticated \

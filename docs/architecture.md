@@ -33,14 +33,15 @@ flowchart TD
 | `models.py` | Typed Pydantic v2 contracts | Enforces `ConfigDict(extra="forbid")`, authority tiers, and verification enums across all boundaries. |
 | `config.py` | Environment settings & logging | Loads configuration strictly from environment variables; formats structured JSON logs with automatic secret redaction. |
 | `planner.py` | Context & question decomposition | Extracts crop, variety, soil, stage, climate, objective, and constraints; separates `provided_facts` from `inferred_context`; deduplicates sub-questions; flags missing local field variables. |
-| `retrieval.py` | Grounded search & source policy | Calls official `google-genai` SDK with `types.Tool(google_search=types.GoogleSearch())`; extracts `grounding_chunks`, `grounding_supports`, and `web_search_queries`; never fabricates URLs or metadata; degrades gracefully on partial failures. |
-| `evidence.py` | Normalization & provenance | Canonicalizes URLs, merges duplicate hits and mirror publications, links evidence to `question_ids` and `query_ids`, and keeps `extracted_fact` separate from `model_interpretation`. |
-| `verifier.py` | Deterministic claim evaluation | Scores claim-to-evidence alignment, source authority tier, recency, crop/stage match, geographic transferability, contradictions, and prescription safety rules. |
+| `retrieval.py` | Grounded search & source policy | Calls official `google-genai` Interactions API (`tools=[{"type": "google_search"}]`); extracts `output_text`, search queries, and `url_citation` annotations (including institutional classification across redirect URLs); degrades gracefully on partial failures. |
+| `evidence.py` | Normalization & provenance | Canonicalizes URLs, merges duplicate hits and mirror publications, maps `query_to_source_ids`, consolidates high-overlap untagged facts, and keeps `extracted_fact` separate from `model_interpretation`. |
+| `verifier.py` | Deterministic claim evaluation | Scores claim-to-evidence alignment, source authority tier, recency, crop/stage match, geographic transferability, contradictions, and explicit `is_safety_suppressed` guardrails. |
 | `answer.py` | Grounded synthesis | Emits established findings **only** for verified claims with valid `[SRCx]` citations; surfaces conflicts, missing local measurements, next questions, and responsible-use notices. |
-| `workflow.py` | Pipeline & span orchestration | Executes all 7 stages in memory with OpenTelemetry spans, timing, counts, and live UI progress callbacks. |
-| `adk/` | Google ADK integration | Exposes `LlmAgent`, `FunctionTool`s, `Runner`, and `InMemorySessionService` via current `google-adk` Python APIs while preserving deterministic verification invariants. |
-| `telemetry.py` | Observability | Thread-safe bounded `InMemoryTelemetryStore` with secret/prompt/query-token sanitization. |
-| `app.py` | Streamlit UI | Interactive *Crop Research Journey* inspector supporting both zero-credential Demo Mode and Live Gemini Mode. |
+| `workflow.py` | Pipeline & span orchestration | Executes all 7 stages + per-query `agriculture_research.query_retrieval` fan-out spans, recording `QueryExecutionRecord`s and `RunKpiSummary` metrics. |
+| `adk/` | Google ADK orchestration & chat | Exposes `CropResearchAgent` plus `ResearchRunChatAgent` and 11 run-scoped `FunctionTool`s (`RunScopedToolset`) for strictly grounded post-run chat without silent web searches. |
+| `tempo_client.py` | Tempo trace inspection | Queries Grafana Tempo `/api/traces/<trace_id>` and `/api/search`, builds hierarchical span trees and waterfall offsets, and falls back cleanly to `InMemoryTelemetryStore`. |
+| `telemetry.py` | Observability | OpenTelemetry traces/metrics, OTLP HTTP export, and bounded `InMemoryTelemetryStore` with strict secret/prompt/URL sanitization. |
+| `ui/` & `app.py` | Six-tab Streamlit UI | Modular *Crop Research Assistant* shell (`Research`, `Query Fan-Out`, `Evidence`, `Verification`, `Research Agent`, `Traces`) with multi-run session history and CSV/JSON exports. |
 
 ---
 

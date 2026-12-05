@@ -107,6 +107,7 @@ class AggregatedEvidenceBundle:
     evidence_items: list[EvidenceItem] = field(default_factory=list)
     claims: list[ResearchClaim] = field(default_factory=list)
     executed_web_queries: list[str] = field(default_factory=list)
+    query_to_source_ids: dict[str, list[str]] = field(default_factory=dict)
     duplicate_merges: int = 0
     warnings: list[str] = field(default_factory=list)
 
@@ -266,12 +267,18 @@ def aggregate_evidence(
     key_to_source_id: dict[str, str] = {}
     final_sources: list[SourceRecord] = []
     source_by_id: dict[str, SourceRecord] = {}
+    query_to_source_ids: dict[str, list[str]] = {}
     for idx, k in enumerate(sorted_keys, start=1):
         sid = f"SRC{idx}"
         key_to_source_id[k] = sid
         final_src = merged_sources_by_key[k].model_copy(update={"source_id": sid})
         final_sources.append(final_src)
         source_by_id[sid] = final_src
+        for qid in final_src.grounding_metadata.get("matched_query_ids", []):
+            if isinstance(qid, str) and qid:
+                bucket = query_to_source_ids.setdefault(qid, [])
+                if sid not in bucket:
+                    bucket.append(sid)
 
     evidence_by_sig: dict[str, EvidenceItem] = {}
     evidence_order: list[str] = []
@@ -337,6 +344,7 @@ def aggregate_evidence(
         evidence_items=final_evidence,
         claims=claims,
         executed_web_queries=executed_queries,
+        query_to_source_ids=query_to_source_ids,
         duplicate_merges=duplicate_merges,
         warnings=warnings,
     )
@@ -418,17 +426,36 @@ def derive_claims_from_evidence(
             )
         )
 
+    # Consolidate untagged evidence items sharing the same normalized statement
+    untagged_groups: list[list[EvidenceItem]] = []
+    untagged_tokens: list[set[str]] = []
     for ev in untagged:
-        cat, is_presc = classify_claim_category(ev.extracted_fact)
-        q_id = ev.question_ids[0] if ev.question_ids else None
+        tokens = {w for w in re.findall(r"[a-z0-9]+", ev.extracted_fact.lower()) if len(w) >= 3}
+        merged = False
+        for idx_g, existing_toks in enumerate(untagged_tokens):
+            union = tokens | existing_toks
+            if union and (len(tokens & existing_toks) / len(union)) >= 0.78:
+                untagged_groups[idx_g].append(ev)
+                merged = True
+                break
+        if not merged:
+            untagged_groups.append([ev])
+            untagged_tokens.append(tokens)
+
+    for u_group in untagged_groups:
+        primary_u = u_group[0]
+        cat, is_presc = classify_claim_category(primary_u.extracted_fact)
+        q_id = primary_u.question_ids[0] if primary_u.question_ids else None
+        ev_ids = [e.evidence_id for e in u_group]
+        src_ids = list(dict.fromkeys(e.source_id for e in u_group))
         claims.append(
             ResearchClaim(
                 claim_id=f"CLM{len(claims) + 1}",
-                statement=ev.extracted_fact,
+                statement=primary_u.extracted_fact,
                 question_id=q_id,
                 category=cat,
-                candidate_evidence_ids=[ev.evidence_id],
-                candidate_source_ids=[ev.source_id],
+                candidate_evidence_ids=ev_ids,
+                candidate_source_ids=src_ids,
                 is_prescription_instruction=is_presc,
             )
         )

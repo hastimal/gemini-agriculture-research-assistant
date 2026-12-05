@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "agriculture-research"
-version = "0.2.1"
+version = "0.3.0"
 description = "Evidence-grounded crop research assistant built with Gemini, Google ADK, Google Search grounding, and trusted agricultural sources."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -80,6 +80,8 @@ packages = ["agriculture_research"]
 module = [
     "streamlit.*",
     "google.adk.*",
+    "pandas.*",
+    "altair.*",
 ]
 ignore_missing_imports = true
 

@@ -61,6 +61,8 @@ ALLOWED_TRACE_ATTRIBUTE_KEYS: frozenset[str] = frozenset(
         "research.mode",
         "research.question_count",
         "research.query_count",
+        "research.query_id",
+        "research.question_id",
         "research.source_count",
         "research.raw_source_count",
         "research.duplicate_merge_count",
@@ -75,14 +77,19 @@ ALLOWED_TRACE_ATTRIBUTE_KEYS: frozenset[str] = frozenset(
         "research.provided_facts_count",
         "research.inferred_context_count",
         "workflow.run_id",
+        "workflow.session_id",
         "workflow.stage",
         "workflow.status",
         "workflow.duration_ms",
         "workflow.surface",
+        "chat.session_id",
+        "chat.linked_run_id",
+        "chat.linked_trace_id",
         "gen_ai.operation",
         "gen_ai.request.model",
         "adk.app_name",
         "adk.model",
+        "adk.tool_name",
         "error.type",
     }
 )
@@ -95,6 +102,7 @@ ALLOWED_METRIC_LABEL_KEYS: frozenset[str] = frozenset(
         "workflow_status",
         "error_type",
         "surface",
+        "tool_name",
     }
 )
 
@@ -111,6 +119,8 @@ _ALLOWED_STAGES: frozenset[str] = frozenset(
         "gemini_call",
         "google_search_grounding",
         "adk_orchestration",
+        "chat_turn",
+        "adk_tool",
     }
 )
 
@@ -209,6 +219,8 @@ def sanitize_metric_labels(labels: dict[str, str] | None) -> dict[str, str]:
             safe[key] = val
         elif key == "error_type":
             safe[key] = val[:48]
+        elif key == "tool_name" and re.match(r"^[a-z0-9_]{1,48}$", val):
+            safe[key] = val
     return safe
 
 
@@ -228,6 +240,9 @@ class RecordedSpanView:
     status_description: str | None
     attributes: dict[str, Any]
     error_message: str | None = None
+    start_ns: int = 0
+    end_ns: int = 0
+    events: tuple[dict[str, Any], ...] = ()
 
 
 class InMemoryTelemetryStore:
@@ -293,6 +308,22 @@ class InMemoryTelemetryStore:
             error_type = safe_attrs.get("error.type")
             error_msg = str(error_type) if error_type else status_desc
 
+            safe_events: list[dict[str, Any]] = []
+            for ev in getattr(span, "events", ()) or ():
+                ev_name = sanitize_telemetry_value(getattr(ev, "name", "event"), extra_secrets)
+                ev_ts = getattr(ev, "timestamp", 0) or 0
+                ev_attrs = sanitize_span_attributes(
+                    dict(getattr(ev, "attributes", None) or {}),
+                    extra_secrets,
+                )
+                safe_events.append(
+                    {
+                        "name": str(ev_name or "event"),
+                        "timestamp_ns": int(ev_ts),
+                        "attributes": ev_attrs,
+                    }
+                )
+
             view = RecordedSpanView(
                 name=span.name,
                 trace_id=trace_hex,
@@ -306,6 +337,9 @@ class InMemoryTelemetryStore:
                 status_description=status_desc,
                 attributes=safe_attrs,
                 error_message=error_msg,
+                start_ns=int(start_ns),
+                end_ns=int(end_ns),
+                events=tuple(safe_events),
             )
 
             if run_id not in self._spans_by_run:
@@ -324,6 +358,48 @@ class InMemoryTelemetryStore:
         """Return recorded spans for a specific workflow run_id in completion order."""
         with self._rw_lock:
             return list(self._spans_by_run.get(run_id, []))
+
+    def get_spans_for_trace(self, trace_id: str) -> list[RecordedSpanView]:
+        """Return recorded spans matching a 32-char hex trace_id across stored runs."""
+        cleaned = trace_id.strip().lower()
+        if not cleaned:
+            return []
+        with self._rw_lock:
+            matched: list[RecordedSpanView] = []
+            for spans in self._spans_by_run.values():
+                for s in spans:
+                    if s.trace_id.lower() == cleaned:
+                        matched.append(s)
+            matched.sort(key=lambda item: (item.start_ns, item.span_id))
+            return matched
+
+    def list_recent_traces(self, limit: int = 20) -> list[dict[str, Any]]:
+        """Return summary metadata for recent traces recorded in memory."""
+        with self._rw_lock:
+            by_trace: dict[str, list[RecordedSpanView]] = {}
+            for run_id in reversed(self._run_order):
+                for s in self._spans_by_run.get(run_id, []):
+                    if s.trace_id and s.trace_id != "0" * 32:
+                        by_trace.setdefault(s.trace_id, []).append(s)
+            summaries: list[dict[str, Any]] = []
+            for tid, spans in by_trace.items():
+                root = next((sp for sp in spans if sp.parent_span_id is None), spans[0])
+                has_err = any(sp.status == "ERROR" for sp in spans)
+                summaries.append(
+                    {
+                        "trace_id": tid,
+                        "run_id": root.run_id,
+                        "root_span_name": root.name,
+                        "started_at": root.started_at,
+                        "duration_ms": root.duration_ms,
+                        "span_count": len(spans),
+                        "status": "ERROR" if has_err else root.status,
+                        "mode": str(root.attributes.get("research.mode", "demo")),
+                    }
+                )
+                if len(summaries) >= limit:
+                    break
+            return summaries
 
     def list_run_ids(self) -> list[str]:
         """Return recorded run IDs from newest to oldest."""
@@ -419,6 +495,21 @@ class AgricultureMetricsRecorder:
                 "Total Google Search grounding retrieval failures or empty-source responses."
             ),
         )
+        self.agent_chat_turns_total = meter.create_counter(
+            name="agriculture_research_agent_chat_turns_total",
+            unit="1",
+            description="Total Research Agent conversational turns executed.",
+        )
+        self.agent_tool_calls_total = meter.create_counter(
+            name="agriculture_research_agent_tool_calls_total",
+            unit="1",
+            description="Total Research Agent grounded tool invocations.",
+        )
+        self.agent_tool_failures_total = meter.create_counter(
+            name="agriculture_research_agent_tool_failures_total",
+            unit="1",
+            description="Total Research Agent tool invocation failures.",
+        )
 
         # Histograms
         self.workflow_duration_seconds: Histogram = meter.create_histogram(
@@ -430,6 +521,11 @@ class AgricultureMetricsRecorder:
             name="agriculture_research_stage_duration_seconds",
             unit="s",
             description="Duration of individual crop research workflow stages in seconds.",
+        )
+        self.gemini_duration_seconds: Histogram = meter.create_histogram(
+            name="agriculture_research_gemini_duration_seconds",
+            unit="s",
+            description="Duration of Gemini Interactions API calls in seconds.",
         )
 
         # Observable Gauges (latest run funnel values per mode & surface)
@@ -565,6 +661,70 @@ class AgricultureMetricsRecorder:
         )
         self.grounding_failures_total.add(1, attributes=labels)
 
+    def record_gemini_duration(
+        self,
+        *,
+        duration_seconds: float,
+        stage: str = "gemini_call",
+        status: str = "ok",
+        surface: str = "api",
+    ) -> None:
+        labels = sanitize_metric_labels(
+            {
+                "research_mode": "live",
+                "workflow_stage": stage,
+                "workflow_status": status,
+                "surface": surface,
+            }
+        )
+        self.gemini_duration_seconds.record(max(0.0, duration_seconds), attributes=labels)
+
+    def record_agent_chat_turn(
+        self,
+        *,
+        mode: str,
+        status: str = "ok",
+        duration_seconds: float = 0.0,
+        surface: str = "ui",
+    ) -> None:
+        labels = sanitize_metric_labels(
+            {
+                "research_mode": mode,
+                "workflow_status": status,
+                "surface": surface,
+            }
+        )
+        self.agent_chat_turns_total.add(1, attributes=labels)
+        stage_labels = sanitize_metric_labels(
+            {
+                "research_mode": mode,
+                "workflow_stage": "chat_turn",
+                "workflow_status": status,
+                "surface": surface,
+            }
+        )
+        self.stage_duration_seconds.record(max(0.0, duration_seconds), attributes=stage_labels)
+
+    def record_agent_tool_call(
+        self,
+        *,
+        tool_name: str,
+        mode: str,
+        status: str = "ok",
+        surface: str = "ui",
+    ) -> None:
+        labels = sanitize_metric_labels(
+            {
+                "tool_name": tool_name,
+                "research_mode": mode,
+                "workflow_status": status,
+                "surface": surface,
+            }
+        )
+        self.agent_tool_calls_total.add(1, attributes=labels)
+        if status in {"error", "failed"}:
+            self.agent_tool_failures_total.add(1, attributes=labels)
+
     def record_funnel_and_claims(
         self,
         *,
@@ -618,6 +778,10 @@ def _build_histogram_views() -> list[View]:
         ),
         View(
             instrument_name="agriculture_research_stage_duration_seconds",
+            aggregation=aggregation,
+        ),
+        View(
+            instrument_name="agriculture_research_gemini_duration_seconds",
             aggregation=aggregation,
         ),
     ]

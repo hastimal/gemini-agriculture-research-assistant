@@ -2,7 +2,7 @@
 
 ## 1. Overview & Architecture
 
-Version `0.2.x` extends the Crop Research Assistant's built-in OpenTelemetry instrumentation and in-app trace viewer with a complete, containerized local observability pipeline (paired with the `v0.2.1` Interactions API migration):
+Version `0.3.0` pairs the Crop Research Assistant's in-application **6. Traces** tab (`TempoClient` + `InMemoryTelemetryStore` fallback) with a containerized local observability pipeline and two pre-provisioned Grafana dashboards:
 
 ```mermaid
 flowchart LR
@@ -75,8 +75,12 @@ All 18 application metrics are recorded via `AgricultureMetricsRecorder` in [tel
 | `agriculture_research_claims_partially_supported` | Counter | Claims verified as `PARTIALLY_SUPPORTED`. |
 | `agriculture_research_claims_conflicting` | Counter | Claims verified as `CONFLICTING`. |
 | `agriculture_research_claims_unknown` | Counter | Claims verified as `UNKNOWN`. |
-| `agriculture_research_unsupported_claims_suppressed` | Counter | Claims excluded from established findings (`allow_as_established_finding=False`). |
-| `agriculture_research_grounding_failures_total` | Counter | Google Search grounding errors or empty-chunk responses. |
+| `agriculture_research_unsupported_claims_suppressed` | Counter | Claims excluded from established findings (`is_safety_suppressed` or unverified). |
+| `agriculture_research_grounding_failures_total` | Counter | Google Search grounding errors or empty-source responses. |
+| `agriculture_research_gemini_duration_seconds` | Histogram | Gemini Interactions API call latency distribution (`0.002s` to `30s` buckets). |
+| `agriculture_research_agent_chat_turns_total` | Counter | Grounded Google ADK Research Agent conversational turns executed. |
+| `agriculture_research_agent_tool_calls_total` | Counter | Grounded ADK run-inspection tool invocations labeled by `tool_name`. |
+| `agriculture_research_agent_tool_failures_total` | Counter | Failed ADK run-inspection tool invocations. |
 
 ### Useful PromQL Queries
 
@@ -112,11 +116,15 @@ sum(agriculture_research_claims_unknown)
       - `agriculture_research.gemini.generate` *(live mode)*
     - `agriculture_research.query_generation`
     - `agriculture_research.retrieval`
-      - `agriculture_research.google_search_grounding` *(live mode)*
+      - `agriculture_research.query_retrieval` (`research.query_id`, `research.question_id`)
+        - `agriculture_research.google_search_grounding` *(live mode)*
     - `agriculture_research.evidence_aggregation`
     - `agriculture_research.verification`
     - `agriculture_research.answer_composition`
       - `agriculture_research.gemini.generate` *(live mode)*
+- `agriculture_research.chat.turn` (`workflow.stage="chat_turn"`, `chat.linked_run_id`, `chat.linked_trace_id`)
+  - `agriculture_research.adk.tool` (`workflow.stage="adk_tool"`, `adk.tool_name`)
+  - `agriculture_research.gemini.generate` *(live grounded chat synthesis)*
 
 ### TraceQL Examples in Grafana Explore (`Tempo` datasource)
 
@@ -148,7 +156,9 @@ Defense-in-depth sanitization is enforced at **both** the Python SDK layer and t
 
 - **Anonymous Local Access:** Enabled with `Viewer` role at `http://localhost:3000` (admin login for local edits: `admin` / `admin`).
 - **Provisioned Datasources:** `Prometheus` (`uid: prometheus`, default) and `Tempo` (`uid: tempo`, with `tracesToMetrics` linked to `prometheus`).
-- **Provisioned Dashboard:** **Agriculture Research Assistant — Overview** (`uid: agriculture-research-overview`) at [observability/grafana/dashboards/agriculture-research-overview.json](../observability/grafana/dashboards/agriculture-research-overview.json).
+- **Provisioned Dashboards:**
+  - **Agriculture Research Assistant — Overview** (`uid: agriculture-research-overview`) at [observability/grafana/dashboards/agriculture-research-overview.json](../observability/grafana/dashboards/agriculture-research-overview.json).
+  - **Agriculture Research Assistant — Trace Explorer** (`uid: agriculture-research-traces`) at [observability/grafana/dashboards/agriculture-research-traces.json](../observability/grafana/dashboards/agriculture-research-traces.json).
 
 ---
 

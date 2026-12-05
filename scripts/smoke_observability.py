@@ -22,6 +22,8 @@ from typing import Any
 
 EXPECTED_DASHBOARD_UID = "agriculture-research-overview"
 EXPECTED_DASHBOARD_TITLE = "Agriculture Research Assistant — Overview"
+EXPECTED_TRACES_DASHBOARD_UID = "agriculture-research-traces"
+EXPECTED_TRACES_DASHBOARD_TITLE = "Agriculture Research Assistant — Trace Explorer"
 EXPECTED_SERVICE_NAME = "gemini-agriculture-research-assistant"
 
 REQUIRED_PROMETHEUS_METRICS: tuple[str, ...] = (
@@ -220,6 +222,25 @@ def run_smoke_suite(repo_root: Path, project_name: str) -> None:
     _poll_until(
         f"Grafana provisioned dashboard '{EXPECTED_DASHBOARD_TITLE}' ({EXPECTED_DASHBOARD_UID})",
         _check_grafana_dashboard,
+        timeout_seconds=30.0,
+    )
+
+    def _check_grafana_traces_dashboard() -> bool:
+        _, raw = _http_get(
+            f"http://localhost:3000/api/dashboards/uid/{EXPECTED_TRACES_DASHBOARD_UID}",
+            basic_auth=("admin", "admin"),
+        )
+        dash = json.loads(raw).get("dashboard", {})
+        if dash.get("uid") != EXPECTED_TRACES_DASHBOARD_UID:
+            raise RuntimeError(f"Unexpected traces dashboard uid: {dash.get('uid')}")
+        if dash.get("title") != EXPECTED_TRACES_DASHBOARD_TITLE:
+            raise RuntimeError(f"Unexpected traces dashboard title: {dash.get('title')}")
+        return True
+
+    _poll_until(
+        f"Grafana provisioned dashboard '{EXPECTED_TRACES_DASHBOARD_TITLE}' "
+        f"({EXPECTED_TRACES_DASHBOARD_UID})",
+        _check_grafana_traces_dashboard,
         timeout_seconds=30.0,
     )
 

@@ -19,6 +19,7 @@ from agriculture_research.models import (
     GroundedFinding,
     GroundedResearchResponse,
     MissingInformation,
+    QueryExecutionRecord,
     ResearchClaim,
     ResearchQuestion,
     SearchQuery,
@@ -206,6 +207,8 @@ async def compose_grounded_response(
     mode_used: Literal["demo", "live"],
     warnings: list[str],
     trace: WorkflowTrace,
+    query_executions: list[QueryExecutionRecord] | None = None,
+    model_used: str = "deterministic-fixture",
     synthesis_backend: AnswerSynthesisBackend | None = None,
 ) -> GroundedResearchResponse:
     """Compose a complete, citation-preserving GroundedResearchResponse."""
@@ -284,6 +287,7 @@ async def compose_grounded_response(
         context=context,
         research_questions=research_questions,
         search_queries=search_queries,
+        query_executions=list(query_executions or []),
         executed_web_queries=executed_web_queries,
         sources=sources,
         evidence_items=evidence_items,
@@ -300,6 +304,7 @@ async def compose_grounded_response(
         limitations=limitations,
         responsible_use_notice=RESPONSIBLE_USE_NOTICE,
         mode_used=mode_used,
+        model_used=model_used,
         warnings=warnings,
         trace=trace,
     )
