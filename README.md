@@ -168,6 +168,12 @@ Grafana (`http://localhost:3000`) is pre-provisioned with **Agriculture Research
 
 ---
 
+## Replicate This Project with AGY
+
+Want to build a standalone, evidence-grounded research assistant for another domain using this repository as the architectural reference? See [docs/REPLICATE_WITH_AGY.md](docs/REPLICATE_WITH_AGY.md) for two copy-and-paste **AGY** prompts (full build + end-to-end audit and polish) and a placeholder customization table.
+
+---
+
 ## Trusted-Source Policy & Responsible-Use Boundaries
 
 Sources are ranked across 7 institutional tiers (USDA-ARS/NRCS, FAO, State/National Agricultural Agencies, Land-Grant Cooperative Extension, NOAA/Climate Agencies, Peer-Reviewed Research, and Reputable Research Institutions; see [docs/source-policy.md](docs/source-policy.md)). High-stakes chemical, fertilizer, or rigid-schedule prescriptions are deterministically suppressed. See [docs/responsible-use.md](docs/responsible-use.md).
