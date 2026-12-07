@@ -166,6 +166,10 @@ Grafana (`http://localhost:3000`) is pre-provisioned with **Agriculture Research
 | :---: | :---: |
 | ![ADK Dev UI](https://raw.githubusercontent.com/hastimal/gemini-agriculture-research-assistant/main/assets/screenshots/adk-dev-ui.png) | ![Grafana Overview](https://raw.githubusercontent.com/hastimal/gemini-agriculture-research-assistant/main/assets/screenshots/grafana-overview.png) |
 
+| Docker Compose Stack | Grafana Trace Explorer |
+| :---: | :---: |
+| ![Docker Compose Stack](https://raw.githubusercontent.com/hastimal/gemini-agriculture-research-assistant/main/assets/screenshots/docker.png) | ![Grafana Trace Explorer](https://raw.githubusercontent.com/hastimal/gemini-agriculture-research-assistant/main/assets/screenshots/grafana-trace-explorer.png) |
+
 ---
 
 ## Replicate This Project with AGY
