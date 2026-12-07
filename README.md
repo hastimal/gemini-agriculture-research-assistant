@@ -174,6 +174,12 @@ Want to build a standalone, evidence-grounded research assistant for another dom
 
 ---
 
+## Articles & Deep Dives
+
+- **Your AI Agent Gave an Answer. Can It Show Its Work?** — Read on [Dev.to](https://dev.to/hjangid/your-ai-agent-gave-an-answer-can-it-show-its-work-1jfa) or [Medium](https://medium.com/@hastimal-jangid/your-ai-agent-gave-an-answer-can-it-show-its-work-c3f1dce60770).
+
+---
+
 ## Trusted-Source Policy & Responsible-Use Boundaries
 
 Sources are ranked across 7 institutional tiers (USDA-ARS/NRCS, FAO, State/National Agricultural Agencies, Land-Grant Cooperative Extension, NOAA/Climate Agencies, Peer-Reviewed Research, and Reputable Research Institutions; see [docs/source-policy.md](docs/source-policy.md)). High-stakes chemical, fertilizer, or rigid-schedule prescriptions are deterministically suppressed. See [docs/responsible-use.md](docs/responsible-use.md).
